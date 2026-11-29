@@ -7,7 +7,7 @@ import Document from '@/components/article/Document.astro'
 import Navigator from '@/components/article/Navigator.astro'
 import type { PayloadPost } from '@/types/payload'
 import { normalizePayloadSlug, parsePayloadTags } from '@/lib/payloadPost'
-import { fetchPayloadPostsForBuild, toPayloadPostSummary } from '@/lib/payload'
+import { fetchPayloadPosts, toPayloadPostSummary } from '@/lib/payload'
 
 interface Props {
     post: PayloadPost
@@ -18,7 +18,7 @@ export async function getStaticPaths() {
     // One fetch of all published posts (depth 1, published only, sorted
     // -publishedDate) — mirrors /api/payload-posts plus /api/payload-post/[slug]
     // for every article page.
-    const posts = await fetchPayloadPostsForBuild({ depth: 1 })
+    const posts = await fetchPayloadPosts({ depth: 1 })
 
     return posts
         .map((post) => ({

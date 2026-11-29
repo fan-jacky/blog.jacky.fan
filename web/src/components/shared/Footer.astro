@@ -2,20 +2,14 @@
 // Ported from components/Footer.vue (Nuxt → Astro).
 // Site settings are fetched at build time; the client-side refetch from the
 // Vue version (onMounted) is intentionally not ported — pages are static.
-import type { PayloadSiteSettings, SiteLink } from '@/types/payload'
+import type { SiteLink } from '@/types/payload'
 import { fetchPayloadSiteSettings } from '@/lib/payload'
 
-let settings: PayloadSiteSettings | null = null
+const settings = await fetchPayloadSiteSettings()
 
-try {
-  settings = await fetchPayloadSiteSettings()
-} catch {
-  settings = null
-}
+const copyright = settings.footerCopyright || '© 2023–2026 Jacky FAN — Hong Kong'
 
-const copyright = settings?.footerCopyright || '© 2023–2026 Jacky FAN — Hong Kong'
-
-const footerLinks: SiteLink[] = settings?.footerLinks?.length
+const footerLinks: SiteLink[] = settings.footerLinks?.length
   ? settings.footerLinks
   : [
       { label: 'GitHub', linkType: 'external', externalUrl: 'https://github.com/redfrogsss' },

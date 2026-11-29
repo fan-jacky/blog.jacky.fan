@@ -2,25 +2,19 @@
 // Ported from components/NavBar.vue (Nuxt → Astro).
 // Site settings are fetched at build time; the client-side refetch from the
 // Vue version (onMounted) is intentionally not ported — pages are static.
-import type { PayloadSiteSettings, SiteLink } from '@/types/payload'
+import type { SiteLink } from '@/types/payload'
 import { fetchPayloadSiteSettings } from '@/lib/payload'
 
-let settings: PayloadSiteSettings | null = null
+const settings = await fetchPayloadSiteSettings()
 
-try {
-  settings = await fetchPayloadSiteSettings()
-} catch {
-  settings = null
-}
-
-// Fallback links if CMS hasn't been configured yet
+// Fallback links when the CMS has no nav links configured
 const defaultLinks: SiteLink[] = [
   { label: 'Writing', linkType: 'internal', internalPath: '/' },
   { label: 'All Articles', linkType: 'internal', internalPath: '/articles' },
   { label: 'About', linkType: 'internal', internalPath: '/about' },
 ]
 
-const links: SiteLink[] = settings?.navLinks?.length ? settings.navLinks : defaultLinks
+const links: SiteLink[] = settings.navLinks?.length ? settings.navLinks : defaultLinks
 
 // Current path, normalized so directory-format URLs ("/about/") match the
 // internalPath values configured in the CMS ("/about").

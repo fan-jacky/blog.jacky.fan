@@ -71,9 +71,21 @@ async function payloadFetch<T>(path: string, params: Record<string, string | num
         url.searchParams.set(key, String(value))
     }
 
-    const response = await fetch(url, {
-        headers: { ...(authHeaders ?? {}), ...(headers ?? {}) },
-    })
+    let response: Response
+    try {
+        response = await fetch(url, {
+            headers: { ...(authHeaders ?? {}), ...(headers ?? {}) },
+        })
+    } catch (error: unknown) {
+        // Prerendering is all-or-nothing: a page rendered without CMS content is
+        // baked into static HTML and shipped. Failing here stops the build rather
+        // than publishing an empty site.
+        throw new Error(
+            `Could not reach CMS at ${payloadURL} (${url.pathname}). ` +
+            'Start the CMS or point PAYLOAD_URL at a reachable instance — the build cannot prerender without it.',
+            { cause: error },
+        )
+    }
 
     if (!response.ok) {
         throw new Error(`Payload request failed: ${response.status} ${response.statusText} for ${url.pathname}`)
@@ -82,6 +94,12 @@ async function payloadFetch<T>(path: string, params: Record<string, string | num
     return (await response.json()) as T
 }
 
+/**
+ * Prerendering runs during `astro build`, so every build-time fetch is strict:
+ * an unreachable CMS throws (see payloadFetch) and aborts the build instead of
+ * baking an empty page into the static HTML. Server endpoints share these
+ * functions, so API errors propagate there too.
+ */
 export async function fetchPayloadPosts(options: FetchPayloadPostsOptions = {}): Promise<PayloadPost[]> {
     const response = await payloadFetch<PayloadCollectionResponse<PayloadPost>>(
         '/api/posts',
@@ -89,22 +107,6 @@ export async function fetchPayloadPosts(options: FetchPayloadPostsOptions = {}):
     )
 
     return response.docs
-}
-
-/**
- * Build-time variant: never throws. Static prerendering happens during
- * `astro build` (including inside the Docker image build, where the CMS
- * container may not be reachable yet) — on failure we warn and prerender
- * with an empty post list instead of failing the build. Server endpoints
- * keep using the strict fetchPayloadPosts so API errors propagate.
- */
-export async function fetchPayloadPostsForBuild(options: FetchPayloadPostsOptions = {}): Promise<PayloadPost[]> {
-    try {
-        return await fetchPayloadPosts(options)
-    } catch (error: unknown) {
-        console.warn('[payload-build] Could not reach CMS at build time; prerendering with no posts:', (error as Error)?.message ?? error)
-        return []
-    }
 }
 
 export async function fetchPayloadPostBySlug(slug: string, options: { draft?: boolean } = {}): Promise<PayloadPost | null> {

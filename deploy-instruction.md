@@ -164,11 +164,12 @@ to bake the new content into the static pages:
 docker compose build web && docker compose up -d web
 ```
 
-Automate this with a webhook or a cron job on the server. Note: on the **first**
-deploy the `web` image builds before the CMS container exists, so pages are
-prerendered empty — run the rebuild above once after the first boot. The live
-preview page and the `/api/*` endpoints are always served fresh and are not
-affected by build staleness.
+Automate this with a webhook or a cron job on the server. The CMS **must be
+running and reachable from the build container** when the `web` image is built —
+an unreachable CMS fails the build (`Could not reach CMS at …`) instead of
+shipping empty pages. On the **first** deploy, start MongoDB and the CMS first,
+then build `web`. The live preview page and the `/api/*` endpoints are always
+served fresh and are not affected by build staleness.
 
 ---
 

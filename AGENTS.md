@@ -82,10 +82,12 @@ the only server-rendered routes. Consequences:
 
 - Publishing a post requires a **rebuild + redeploy** of the `web` service
   (webhook or cron on rpi5-1: `docker compose build web && docker compose up -d web`).
-- `pnpm --dir web build` needs the CMS reachable (`localhost:4101` locally);
-  if unreachable it warns and prerenders an empty post list instead of failing.
-- On **first deploy**, the `web` image builds before the CMS container is up —
-  rebuild `web` once after the first boot to bake in content.
+- `pnpm --dir web build` needs the CMS reachable (`localhost:4101` locally).
+  An unreachable CMS **fails the build** (`Could not reach CMS at …`) rather than
+  prerendering an empty site — start MongoDB + the CMS first.
+- The `web` Docker image build also needs a reachable CMS. The builder cannot see
+  the host's `localhost:4101`, so the CMS must be up and the build given a
+  reachable `PAYLOAD_URL` (build arg) before `docker compose build web`.
 
 ## Tech Stack
 

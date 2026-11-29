@@ -1,7 +1,8 @@
 # ─── Build stage ─────────────────────────────────────────────────────────────
-# Static HTML for all public pages is prerendered here. If the CMS is not
-# reachable at build time (e.g. first deploy), pages are prerendered empty —
-# rebuild the web service once the CMS is up to bake in content.
+# Static HTML for all public pages is prerendered here. The CMS must be
+# reachable during this build: an unreachable CMS aborts the build instead of
+# baking empty pages into the image. Pass a reachable PAYLOAD_URL below and
+# make sure the CMS container is up and reachable from the build container.
 FROM node:26-alpine AS builder
 
 WORKDIR /app
@@ -13,9 +14,9 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
-# PAYLOAD_URL points at the CMS container if it is on the build network;
-# otherwise the build falls back to prerendering an empty site (see
-# src/lib/payload.ts fetchPayloadPostsForBuild).
+# PAYLOAD_URL must point at a CMS reachable from this build container (the
+# default only works when the CMS runs on the same host/network namespace).
+# The build fails if the CMS cannot be reached — see src/lib/payload.ts.
 ARG PAYLOAD_URL=http://localhost:4101
 ENV PAYLOAD_URL=${PAYLOAD_URL}
 RUN pnpm run build

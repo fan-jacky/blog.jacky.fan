@@ -9,7 +9,7 @@ import { fetchPayloadAbout } from '@/lib/payload'
 // Mirrors /api/payload-about (GET /api/globals/about).
 const about = await fetchPayloadAbout()
 
-const bodyNodes: SlateNode[] = about?.body ?? []
+const bodyNodes: SlateNode[] = about.body ?? []
 ---
 
 <Base

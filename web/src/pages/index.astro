@@ -11,19 +11,19 @@ import {
   resolvePayloadMediaUrl,
 } from '@/lib/payloadPost'
 import {
-  fetchPayloadPostsForBuild,
+  fetchPayloadPosts,
   fetchPayloadSiteSettings,
   getPayloadConnection,
   toPayloadPostSummary,
 } from '@/lib/payload'
 
 // Mirrors /api/payload-posts (depth 1, published only, sorted -publishedDate).
-const posts = (await fetchPayloadPostsForBuild({ depth: 1 })).map(toPayloadPostSummary)
+const posts = (await fetchPayloadPosts({ depth: 1 })).map(toPayloadPostSummary)
 
 // Mirrors /api/globals/site_settings via /api/payload-site-settings.
 const settings = await fetchPayloadSiteSettings()
 
-const homeAbout = settings?.homeAbout ?? null
+const homeAbout = settings.homeAbout ?? null
 
 const featuredArticle: PayloadPostSummary | null = posts[0] ?? null
 const recentArticles = posts.slice(0, 6)

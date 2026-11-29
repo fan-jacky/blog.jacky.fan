@@ -2,18 +2,11 @@
 // Ported from components/LatestPostPanel.vue (Nuxt → Astro).
 // The Vue version fetched /api/payload-posts?limit=3 at runtime; here the same
 // data (3 latest published posts as summaries) is fetched at build time.
-import type { PayloadPostSummary } from '@/types/payload'
 import { fetchPayloadPosts, toPayloadPostSummary } from '@/lib/payload'
 import { buildArticlePath, formatPayloadDate } from '@/lib/payloadPost'
 import NewsPaperIcon from '@/components/shared/icons/NewsPaperIcon.astro'
 
-let posts: PayloadPostSummary[] = []
-
-try {
-  posts = (await fetchPayloadPosts({ depth: 1, limit: 3 })).map(toPayloadPostSummary)
-} catch {
-  posts = []
-}
+const posts = (await fetchPayloadPosts({ depth: 1, limit: 3 })).map(toPayloadPostSummary)
 ---
 <div class="bg-base-100 rounded-2xl shadow-md my-4 px-8 py-8 hidden lg:block">
   <div class="prose">

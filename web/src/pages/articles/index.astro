@@ -11,10 +11,10 @@ import {
   resolvePayloadMediaAlt,
   resolvePayloadMediaUrl,
 } from '@/lib/payloadPost'
-import { fetchPayloadPostsForBuild, getPayloadConnection, toPayloadPostSummary } from '@/lib/payload'
+import { fetchPayloadPosts, getPayloadConnection, toPayloadPostSummary } from '@/lib/payload'
 
 // Mirrors /api/payload-posts (depth 1, published only, sorted -publishedDate).
-const articles = (await fetchPayloadPostsForBuild({ depth: 1 })).map(toPayloadPostSummary)
+const articles = (await fetchPayloadPosts({ depth: 1 })).map(toPayloadPostSummary)
 
 const categoryOptions = (() => {
   const uniqueTags = new Set<string>()
