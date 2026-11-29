@@ -20,3 +20,6 @@ web/node_modules/
 
 .github/copilot-instructions.md
 cms/src/secret.ts
+
+
+.playwright-mcp
