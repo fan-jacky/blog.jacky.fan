@@ -83,7 +83,7 @@ is consumed by `docker-compose.yml` for the production deployment:
 
 ```bash
 # Local dev (web/.env)
-PAYLOAD_URL=http://localhost:4101        # server-side: prerender + /blog-api
+PAYLOAD_URL=http://localhost:4101        # server-side: pages + /blog-api
 PUBLIC_PAYLOAD_URL=                      # empty = same-origin, via the proxy
 
 # Production (root .env / docker-compose)
@@ -91,8 +91,9 @@ PAYLOAD_URL=http://cms:4201
 PUBLIC_PAYLOAD_URL=
 ```
 
-- `PAYLOAD_URL` — server-side CMS URL (start-up prerender + server endpoints)
+- `PAYLOAD_URL` — server-side CMS URL (page rendering + server endpoints)
 - `PUBLIC_PAYLOAD_URL` — CMS origin exposed to browser JS (live preview island, media URLs). Empty string = proxy mode: browser CMS calls go to same-origin `/api/*` and the Astro server proxies to the internal CMS.
+- `REVALIDATE_SECRET` — shared with the CMS hooks that purge the page cache; falls back to `PREVIEW_SECRET` when empty.
 
 `.env` files are gitignored — back up before editing. The `cms/.env` (CMS config) is pre-configured for local dev and shouldn't need changes.
 
@@ -109,29 +110,31 @@ If no admin user exists, create one:
 cd cms && npx tsx src/scripts/create-admin.ts
 ```
 
-## Static Output & Rebuilds
+## Rendering, Caching & Revalidation
 
-The Astro frontend prerenders **all public pages to static HTML** (`web/dist`).
-Live preview (`/cms-preview/[slug]`) and the `/blog-api/*` endpoints are the only
-server-rendered routes. Consequences:
+The Astro frontend runs with `output: 'server'`: pages render on demand from the
+live CMS and are cached in process memory by tag (see `web/src/lib/cache.ts` and
+the `Astro.cache.set` call in each page). Consequences:
 
-- **Locally**, `pnpm --dir web build` prerenders immediately and needs the CMS
-  reachable (`localhost:4101`). An unreachable CMS **fails the build**
-  (`Could not reach CMS at …`) rather than prerendering an empty site.
-- **In Docker**, the prerender runs when the `web` container starts, not during
-  `docker compose build` (`web/docker-entrypoint.sh`). So `docker compose build`
-  never needs a CMS, and it can run on a machine with nothing else up.
-- Publishing a post requires **restarting** the `web` container, which re-runs the
-  prerender against the live CMS (webhook or cron on rpi5-1:
-  `docker compose restart web`). No image rebuild is needed for content changes.
-- At start, the entrypoint waits up to `CMS_WAIT_SECONDS` (default 300) for
-  `${PAYLOAD_URL}/api/globals/site_settings`, then runs `astro build`. If the CMS
-  stays unreachable it exits non-zero and the restart policy retries, rather than
-  serving an empty site.
+- **Publishing needs no rebuild or restart.** Payload hooks
+  (`cms/src/hooks/revalidateSite.ts`) call `POST /blog-api/revalidate` after a
+  published post, a media item, or a global changes. The endpoint purges the
+  affected tags, so the next request re-renders from the CMS. Draft autosaves
+  are ignored, so typing in the admin does not thrash the cache.
+- **`pnpm --dir web build` needs no CMS.** Pages are not executed at build time;
+  the `web` Docker image builds the site in the Dockerfile, so
+  `docker compose build` needs nothing else running.
+- The cache is per-process and starts empty after a restart/rebuild — the first
+  request per page re-fetches from the CMS. `maxAge` (5 min) is only a safety
+  net; saves purge immediately. Responses report `x-astro-cache: HIT|MISS`.
+- `/cms-preview/*` opts out of caching; `/blog-api/*` endpoints are uncached.
+- `REVALIDATE_SECRET` authenticates the purge webhook (falls back to
+  `PREVIEW_SECRET`). The CMS reaches the blog via `SITE_INTERNAL_URL`
+  (`http://web:4100` in Docker, `http://localhost:4100` in dev).
 
 ## Tech Stack
 
-- **Framework**: Astro 5 (static output, `@astrojs/node` standalone adapter)
+- **Framework**: Astro 7 (server output + in-memory route cache, `@astrojs/node` standalone adapter)
 - **Live preview**: Vue island (`@payloadcms/live-preview-vue`) — the only client-side Vue
 - **CSS**: SCSS partials (`@use`), Tailwind, daisyUI
 - **CMS**: Payload CMS 3.x (Slate rich text, MongoDB)
@@ -142,6 +145,7 @@ server-rendered routes. Consequences:
 
 ```bash
 pnpm --dir web check    # Type checking (astro check)
-pnpm --dir web build    # Production build (prerenders static HTML; needs CMS up)
+pnpm --dir web build    # Production build (no CMS needed)
+pnpm --dir web preview  # Serve the built output on :4100
 pnpm --dir web dev      # Dev server on :4100
 ```

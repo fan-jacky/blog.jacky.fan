@@ -3,6 +3,7 @@ import { CKRichTextBlock } from '../blocks/CKRichTextBlock'
 import { CodeBlock } from '../blocks/CodeBlock'
 import { RichTextBlock } from '../blocks/RichTextBlock'
 import { TwoColumnImage } from '../blocks/TwoColumnImage'
+import { revalidatePostAfterChange, revalidatePostAfterDelete } from '../hooks/revalidateSite'
 
 function isLegacySlateContent(value: unknown): value is Array<Record<string, unknown>> {
   return Array.isArray(value) && value.some((item) => {
@@ -75,6 +76,12 @@ const Posts: CollectionConfig = {
     read: () => true,
     update: canManagePosts,
     delete: canManagePosts,
+  },
+  hooks: {
+    // Purge the blog's cache when a published post changes (draft autosaves
+    // are ignored inside the hooks).
+    afterChange: [revalidatePostAfterChange],
+    afterDelete: [revalidatePostAfterDelete],
   },
   fields: [
     {

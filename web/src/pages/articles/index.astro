@@ -11,7 +11,14 @@ import {
   resolvePayloadMediaAlt,
   resolvePayloadMediaUrl,
 } from '@/lib/payloadPost'
+import { CACHE_TAGS, PAGE_CACHE } from '@/lib/cache'
 import { fetchPayloadPosts, toPayloadPostSummary } from '@/lib/payload'
+
+// Purged by the CMS revalidation hook when a post or the site settings change.
+Astro.cache.set({
+  ...PAGE_CACHE,
+  tags: [CACHE_TAGS.posts, CACHE_TAGS.siteSettings],
+})
 
 // Mirrors /blog-api/payload-posts (depth 1, published only, sorted -publishedDate).
 const articles = (await fetchPayloadPosts({ depth: 1 })).map(toPayloadPostSummary)

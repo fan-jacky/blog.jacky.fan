@@ -4,7 +4,14 @@ import NavBar from '@/components/shared/NavBar.astro'
 import Footer from '@/components/shared/Footer.astro'
 import SlateRenderer from '@/components/content/SlateRenderer.astro'
 import type { SlateNode } from '@/types/slate'
+import { CACHE_TAGS, PAGE_CACHE } from '@/lib/cache'
 import { fetchPayloadAbout } from '@/lib/payload'
+
+// Purged by the CMS revalidation hook when the About global or site settings change.
+Astro.cache.set({
+  ...PAGE_CACHE,
+  tags: [CACHE_TAGS.about, CACHE_TAGS.siteSettings],
+})
 
 // Mirrors /blog-api/payload-about (GET /api/globals/about).
 const about = await fetchPayloadAbout()

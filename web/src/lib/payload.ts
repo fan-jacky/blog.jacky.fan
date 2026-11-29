@@ -1,7 +1,7 @@
 import type { PayloadAbout, PayloadCollectionResponse, PayloadPost, PayloadPostSummary, PayloadSiteSettings } from '@/types/payload'
 import { estimateContentBlocksReadTime } from '@/lib/payloadPost'
 
-// Server-side env access: works at build time and inside server endpoints.
+// Server-side env access: works inside on-demand pages and server endpoints.
 // Non-PUBLIC vars are read via process.env so the standalone Node runtime
 // picks up runtime env (Docker) rather than only build-time values.
 function serverEnv(name: string): string {
@@ -77,12 +77,12 @@ async function payloadFetch<T>(path: string, params: Record<string, string | num
             headers: { ...(authHeaders ?? {}), ...(headers ?? {}) },
         })
     } catch (error: unknown) {
-        // Prerendering is all-or-nothing: a page rendered without CMS content is
-        // baked into static HTML and shipped. Failing here stops the build rather
-        // than publishing an empty site.
+        // Pages render on demand: failing here surfaces a clear 500 instead of
+        // caching an empty page, and the CMS revalidation hook retries the
+        // render on the next request.
         throw new Error(
             `Could not reach CMS at ${payloadURL} (${url.pathname}). ` +
-            'Start the CMS or point PAYLOAD_URL at a reachable instance — the build cannot prerender without it.',
+            'Start the CMS or point PAYLOAD_URL at a reachable instance — pages cannot render without it.',
             { cause: error },
         )
     }
@@ -95,10 +95,10 @@ async function payloadFetch<T>(path: string, params: Record<string, string | num
 }
 
 /**
- * Prerendering runs during `astro build`, so every build-time fetch is strict:
- * an unreachable CMS throws (see payloadFetch) and aborts the build instead of
- * baking an empty page into the static HTML. Server endpoints share these
- * functions, so API errors propagate there too.
+ * Page and endpoint rendering share these functions: an unreachable CMS throws
+ * (see payloadFetch) so the request fails loudly instead of caching an empty
+ * page. The CMS revalidation hook re-renders on the next request once it is
+ * reachable again.
  */
 export async function fetchPayloadPosts(options: FetchPayloadPostsOptions = {}): Promise<PayloadPost[]> {
     const response = await payloadFetch<PayloadCollectionResponse<PayloadPost>>(

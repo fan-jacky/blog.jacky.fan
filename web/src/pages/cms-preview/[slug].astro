@@ -7,6 +7,9 @@ import { fetchPayloadPostBySlug, isPayloadPreviewRequest } from '@/lib/payload'
 
 export const prerender = false
 
+// Draft/live preview must never be served from the page cache.
+Astro.cache.set(false)
+
 const { slug } = Astro.params
 const isPreviewRequest = isPayloadPreviewRequest(Astro.request)
 

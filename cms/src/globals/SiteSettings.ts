@@ -1,10 +1,15 @@
 import type { GlobalConfig } from 'payload'
+import { revalidateSiteSettingsAfterChange } from '../hooks/revalidateSite'
 
 const SiteSettings: GlobalConfig = {
   slug: 'site_settings',
   label: 'Site Settings',
   access: {
     read: () => true,
+  },
+  hooks: {
+    // Nav/footer/home-about copy is rendered on every page.
+    afterChange: [revalidateSiteSettingsAfterChange],
   },
   fields: [
     {

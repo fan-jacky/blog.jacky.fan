@@ -36,6 +36,12 @@ services:
       # Public origin of the site (blog + /admin share it through the proxy).
       # On a server, set it to the real public URL in the root .env.
       PAYLOAD_PUBLIC_SITE_URL: ${PAYLOAD_PUBLIC_SITE_URL:-http://localhost:4100}
+      # Internal URL used by the revalidation hooks to reach the blog container
+      # (PAYLOAD_PUBLIC_SITE_URL is the visitor-facing origin).
+      SITE_INTERNAL_URL: http://web:4100
+      # Shared secret for POST /blog-api/revalidate. Falls back to
+      # PREVIEW_SECRET inside the hooks when empty.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     volumes:
       - cms_uploads:/app/uploads
     ports:
@@ -50,6 +56,10 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        # Inlined at build time by Astro (PUBLIC_* env vars).
+        PUBLIC_PAYLOAD_URL: ${PUBLIC_PAYLOAD_URL:-}
+        PUBLIC_GTAG_ID: ${PUBLIC_GTAG_ID:-}
     restart: unless-stopped
     depends_on:
       - cms
@@ -60,6 +70,8 @@ services:
       # Empty = same-origin: media and live-preview calls are emitted as
       # relative URLs and reach the CMS through the proxy's /api route.
       PUBLIC_PAYLOAD_URL: ""
+      # Must match the secret the CMS hooks send (see the cms service).
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     networks:
       - blog_network
 

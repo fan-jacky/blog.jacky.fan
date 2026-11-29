@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro'
 import type { PayloadPost } from '@/types/payload'
+import { CACHE_TAGS, PAGE_CACHE } from '@/lib/cache'
 import { fetchPayloadPosts } from '@/lib/payload'
 
 export const prerender = false
@@ -29,7 +30,13 @@ function toRfc822Date(value?: string | null): string | null {
   return date.toUTCString()
 }
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async (context) => {
+  // Purged by the CMS revalidation hook when a post or the site settings change.
+  context.cache.set({
+    ...PAGE_CACHE,
+    tags: [CACHE_TAGS.posts, CACHE_TAGS.siteSettings],
+  })
+
   let posts: PayloadPost[] = []
 
   try {

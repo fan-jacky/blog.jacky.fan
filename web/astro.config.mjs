@@ -1,11 +1,16 @@
 // @ts-check
-import { defineConfig } from 'astro/config'
+import { defineConfig, memoryCache } from 'astro/config'
 import node from '@astrojs/node'
 import vue from '@astrojs/vue'
 
-// Hybrid output: every page is prerendered to static HTML at build time,
-// except pages/endpoints that opt out with `export const prerender = false`
-// (the CMS live-preview route and its API endpoints).
+// Server output: pages are rendered on demand from the live CMS and cached
+// per route with tags (see `Astro.cache.set` in each page). A CMS save calls
+// /blog-api/revalidate, which purges the affected tags, so publishing or
+// editing a post shows up immediately without rebuilding or restarting.
+//
+// Route caching requires the in-memory provider below (@astrojs/node has no
+// CDN cache). It is per-process and starts empty after a restart, which is
+// fine: content is re-fetched from the CMS on the first request.
 //
 // Single origin: the CMS admin lives under /admin on the same origin as the
 // blog. In production the bundled Caddy service (`Caddyfile`) does the routing;
@@ -15,8 +20,14 @@ const CMS_DEV_URL = 'http://localhost:4101'
 
 export default defineConfig({
     site: 'https://blog.jacky.fan',
-    output: 'static',
+    output: 'server',
     adapter: node({ mode: 'standalone' }),
+    // Astro 7 defaults to JSX whitespace rules, which strips the space between
+    // inline elements. Keep the HTML-aware behaviour this blog was built with.
+    compressHTML: true,
+    cache: {
+        provider: memoryCache({ max: 200 }),
+    },
     integrations: [vue()],
     server: {
         port: 4100,

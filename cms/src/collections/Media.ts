@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { CollectionConfig } from 'payload'
+import { revalidateMediaAfterChange, revalidateMediaAfterDelete } from '../hooks/revalidateSite'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -28,6 +29,11 @@ const Media: CollectionConfig = {
   },
   access: {
     read: () => true,
+  },
+  hooks: {
+    // Featured images/alt text are rendered by posts, the home page and About.
+    afterChange: [revalidateMediaAfterChange],
+    afterDelete: [revalidateMediaAfterDelete],
   },
   fields: [
     {

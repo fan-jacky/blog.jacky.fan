@@ -10,7 +10,7 @@ This document describes how to deploy the blog and Payload CMS using Docker Comp
 |------------|----------------------------------------------|--------------|
 | `mongodb`  | MongoDB 7 database used by Payload CMS       | (internal)   |
 | `cms`      | Payload CMS admin panel and REST API         | `4101` (debug) |
-| `web`      | Astro blog (static HTML + preview endpoints) | `4100` (internal) |
+| `web`      | Astro blog (on-demand pages + cache)         | `4100` (internal) |
 | `proxy`    | Single-origin reverse proxy (Caddy)          | `4100`       |
 
 Everything is reached through the proxy on one port:
@@ -96,9 +96,9 @@ This will:
 2. Pull the MongoDB and Caddy images.
 3. Start all services in the background (including the single-origin `proxy`).
 
-The `web` image build does **not** need a running CMS. When the `web` container
-starts, it waits for the CMS and then prerenders the static pages (see step 7),
-so the blog is ready a few seconds after the CMS is.
+The `web` image build does **not** need a running CMS: pages are rendered on
+demand (and cached) by the running container, not at build time. The blog starts
+as soon as the CMS API answers (see step 7).
 
 Check that all containers are running:
 
@@ -185,22 +185,29 @@ Only changed services are rebuilt. MongoDB data is persisted in the `mongodb_dat
 
 ### Refreshing content after publishing
 
-The Astro frontend prerenders all public pages to **static HTML**. In Docker
-that prerender runs when the `web` container starts, so after publishing or
-editing a post in the CMS just restart it:
+**Publishing is automatic — nothing to restart.** The Astro frontend renders
+pages on demand and caches them by tag. When a post is published/edited/deleted,
+Payload hooks (`cms/src/hooks/revalidateSite.ts`) call
+`POST /blog-api/revalidate` on the blog, which purges the affected tags
+(`posts`, `post:<slug>`, `site-settings`, `about`, `media`). The next visitor
+request re-renders that page from the live CMS. Draft autosaves are ignored, so
+typing in the editor does not invalidate the cache.
 
-```bash
-docker compose restart web
-```
+Requirements:
 
-The container re-runs `astro build` against the live CMS and then serves the new
-pages. No image rebuild is needed for content changes. Automate this with a
-webhook or a cron job on the server.
+- `REVALIDATE_SECRET` must match in the blog (root `.env`) and the CMS
+  (`cms/.env` or the compose environment). When empty, the hooks fall back to
+  `PREVIEW_SECRET`.
+- The CMS reaches the blog through `SITE_INTERNAL_URL`, set to
+  `http://web:4100` by `docker-compose.yml`. A change only triggers a purge if
+  the request succeeds; failures are logged as `[revalidate] …` in the CMS
+  container logs.
 
-The prerender is strict: if the CMS is unreachable or returns an error at start,
-`web` exits with a clear message and the restart policy retries instead of
-serving empty pages. The live preview page and the `/blog-api/*` endpoints are always
-served fresh and are not affected by prerender staleness.
+Cached pages are served stale for up to 5 minutes (`maxAge`) plus 1 hour
+(`swr`) if a purge webhook is ever missed — that is only a safety net, not the
+normal update path. Responses carry `x-astro-cache: HIT|MISS`, which makes it
+easy to confirm a purge worked. The live preview page (`/cms-preview/*`) and the
+`/blog-api/*` endpoints are never cached.
 
 ---
 

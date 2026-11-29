@@ -3,44 +3,53 @@ import Base from '@/layouts/Base.astro'
 import NavBar from '@/components/shared/NavBar.astro'
 import PreviewBar from '@/components/shared/PreviewBar.astro'
 import Footer from '@/components/shared/Footer.astro'
+import AppNotFound from '@/components/shared/AppNotFound.astro'
 import Document from '@/components/article/Document.astro'
 import Navigator from '@/components/article/Navigator.astro'
-import type { PayloadPost } from '@/types/payload'
+import { CACHE_TAGS, PAGE_CACHE, postTag } from '@/lib/cache'
 import { normalizePayloadSlug, parsePayloadTags } from '@/lib/payloadPost'
 import { fetchPayloadPosts, toPayloadPostSummary } from '@/lib/payload'
 
-interface Props {
-    post: PayloadPost
-    posts: PayloadPost[]
+// Rendered on demand (output: 'server') and cached by tag, so a CMS save is
+// visible as soon as the revalidation hook purges this post's tag.
+const slug = normalizePayloadSlug(Astro.params.slug)
+
+// One fetch of all published posts (depth 1, published only, sorted
+// -publishedDate): the current article plus its neighbours and related posts.
+// Mirrors /blog-api/payload-posts plus /blog-api/payload-post/[slug].
+const posts = slug ? await fetchPayloadPosts({ depth: 1 }) : []
+
+const post = posts.find((entry) => normalizePayloadSlug(entry.slug) === slug) ?? null
+
+if (post) {
+    Astro.cache.set({
+        ...PAGE_CACHE,
+        tags: [CACHE_TAGS.posts, CACHE_TAGS.siteSettings, postTag(slug)],
+    })
+} else {
+    // A slug that the CMS no longer returns (unpublished/deleted). Do not cache
+    // the 404: if the post is re-published it must come back immediately.
+    Astro.response.status = 404
+    Astro.cache.set(false)
 }
-
-export async function getStaticPaths() {
-    // One fetch of all published posts (depth 1, published only, sorted
-    // -publishedDate) — mirrors /blog-api/payload-posts plus /blog-api/payload-post/[slug]
-    // for every article page.
-    const posts = await fetchPayloadPosts({ depth: 1 })
-
-    return posts
-        .map((post) => ({
-            params: { slug: normalizePayloadSlug(post.slug) },
-            props: { post, posts },
-        }))
-        .filter((entry) => entry.params.slug !== '')
-}
-
-const { post, posts } = Astro.props
 
 const postSummaries = posts.map(toPayloadPostSummary)
 
-const currentPostIndex = postSummaries.findIndex(({ slug: entrySlug }) => entrySlug === post.slug)
+const currentPostIndex = post
+    ? postSummaries.findIndex(({ slug: entrySlug }) => entrySlug === post.slug)
+    : -1
 
-const prevPost = currentPostIndex >= 0 && currentPostIndex + 1 < postSummaries.length
+const prevPost = post && currentPostIndex >= 0 && currentPostIndex + 1 < postSummaries.length
     ? postSummaries[currentPostIndex + 1]
     : null
 
-const nextPost = currentPostIndex > 0 ? postSummaries[currentPostIndex - 1] : null
+const nextPost = post && currentPostIndex > 0 ? postSummaries[currentPostIndex - 1] : null
 
 const relatedPosts = (() => {
+    if (!post) {
+        return []
+    }
+
     const currentTags = new Set(parsePayloadTags(post.tags).map((tag) => tag.toLowerCase()))
 
     return postSummaries
@@ -57,6 +66,7 @@ const relatedPosts = (() => {
 })()
 ---
 
+{post ? (
 <Base
   title={post.title}
   description={post.description ?? ''}
@@ -77,3 +87,9 @@ const relatedPosts = (() => {
       <Footer />
   </div>
 </Base>
+) : (
+<Base title="404 - Page not found">
+  <AppNotFound />
+</Base>
+)}
+
