@@ -41,7 +41,7 @@ const { data: post } = useLivePreview<PayloadPost>({
   initialData: props.post,
   serverURL: livePreviewServerURL,
   requestHandler: ({ data, endpoint }) => {
-    return fetch(`/api/payload-live-preview/${endpoint}`, {
+    return fetch(`/blog-api/payload-live-preview/${endpoint}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

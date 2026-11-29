@@ -25,7 +25,9 @@ cd cms && NODE_OPTIONS='--no-deprecation' npx next dev --webpack -p 4101
 pnpm run dev        # = pnpm --dir web dev
 ```
 
-Then visit **http://localhost:4100**.
+Then visit **http://localhost:4100** — the blog and the CMS admin share that
+origin (`http://localhost:4100/admin`) because `astro dev` proxies the CMS paths
+to `http://localhost:4101` (see `vite.server.proxy` in `web/astro.config.mjs`).
 
 ## Stop Everything
 
@@ -40,8 +42,27 @@ docker compose down      # MongoDB
 | Service   | Dev Port | Docker Port | Production |
 |-----------|----------|-------------|------------|
 | MongoDB   | 27019    | 27017 (internal) | 27028 (rpi5-1) |
-| CMS       | 4101     | 4201        | 4201 (rpi5-1) |
-| Astro     | 4100     | 4100 (internal) | 4200→4100 (rpi5-1) |
+| CMS       | 4101     | 4201        | 4201 (direct, debug) |
+| Astro     | 4100     | 4100 (internal) | internal |
+| Caddy proxy | —      | —           | 4200 → web + cms |
+
+## Single origin (admin on the blog's port)
+
+Both setups serve the CMS admin from the blog's origin, so `/admin` never needs
+another port:
+
+| Path | Routed to |
+|------|-----------|
+| `/admin`, `/_next/*`, `/api/*`, `/preview/*` | Payload CMS |
+| everything else (incl. `/blog-api/*`, `/cms-preview/*`) | Astro blog |
+
+- **Dev**: Vite proxy in `web/astro.config.mjs` → `http://localhost:4101`.
+- **Production**: the `proxy` service (Caddy, `Caddyfile`) → `cms:4201` / `web:4100`,
+  published on `4200`.
+- Astro's own endpoints live under **`/blog-api/*`** (`web/src/pages/blog-api`),
+  which keeps `/api/*` free for the CMS. When adding an endpoint, put it there.
+- Media URLs stay relative (`PUBLIC_PAYLOAD_URL=` empty) and are served through
+  the same `/api` route.
 
 ## .env — Local vs Production
 
@@ -49,23 +70,25 @@ The blog's env lives in **`web/.env`** (copy from `web/.env.example`). The root 
 is consumed by `docker-compose.yml` for the production deployment:
 
 ```bash
-# Local dev (web/.env, default after setup)
-PAYLOAD_URL=http://localhost:4101
-PUBLIC_PAYLOAD_URL=http://localhost:4101
+# Local dev (web/.env)
+PAYLOAD_URL=http://localhost:4101        # server-side: prerender + /blog-api
+PUBLIC_PAYLOAD_URL=                      # empty = same-origin, via the proxy
 
 # Production (root .env / docker-compose)
 PAYLOAD_URL=http://cms:4201
 PUBLIC_PAYLOAD_URL=
 ```
 
-- `PAYLOAD_URL` — server-side CMS URL (build-time prerender + server endpoints)
+- `PAYLOAD_URL` — server-side CMS URL (start-up prerender + server endpoints)
 - `PUBLIC_PAYLOAD_URL` — CMS origin exposed to browser JS (live preview island, media URLs). Empty string = proxy mode: browser CMS calls go to same-origin `/api/*` and the Astro server proxies to the internal CMS.
 
 `.env` files are gitignored — back up before editing. The `cms/.env` (CMS config) is pre-configured for local dev and shouldn't need changes.
 
 ## CMS Admin
 
-Access the admin panel at **http://localhost:4101/admin**.
+Access the admin panel at **http://localhost:4100/admin** (same origin as the
+blog; the admin is proxied to the CMS on 4101). `http://localhost:4101/admin`
+still works for direct CMS debugging.
 
 Credentials: `admin@blog.local` / `Admin123!`.
 
@@ -76,18 +99,23 @@ cd cms && npx tsx src/scripts/create-admin.ts
 
 ## Static Output & Rebuilds
 
-The Astro frontend prerenders **all public pages to static HTML** at build time
-(`web/dist`). Live preview (`/cms-preview/[slug]`) and the `/api/*` endpoints are
-the only server-rendered routes. Consequences:
+The Astro frontend prerenders **all public pages to static HTML** (`web/dist`).
+Live preview (`/cms-preview/[slug]`) and the `/blog-api/*` endpoints are the only
+server-rendered routes. Consequences:
 
-- Publishing a post requires a **rebuild + redeploy** of the `web` service
-  (webhook or cron on rpi5-1: `docker compose build web && docker compose up -d web`).
-- `pnpm --dir web build` needs the CMS reachable (`localhost:4101` locally).
-  An unreachable CMS **fails the build** (`Could not reach CMS at …`) rather than
-  prerendering an empty site — start MongoDB + the CMS first.
-- The `web` Docker image build also needs a reachable CMS. The builder cannot see
-  the host's `localhost:4101`, so the CMS must be up and the build given a
-  reachable `PAYLOAD_URL` (build arg) before `docker compose build web`.
+- **Locally**, `pnpm --dir web build` prerenders immediately and needs the CMS
+  reachable (`localhost:4101`). An unreachable CMS **fails the build**
+  (`Could not reach CMS at …`) rather than prerendering an empty site.
+- **In Docker**, the prerender runs when the `web` container starts, not during
+  `docker compose build` (`web/docker-entrypoint.sh`). So `docker compose build`
+  never needs a CMS, and it can run on a machine with nothing else up.
+- Publishing a post requires **restarting** the `web` container, which re-runs the
+  prerender against the live CMS (webhook or cron on rpi5-1:
+  `docker compose restart web`). No image rebuild is needed for content changes.
+- At start, the entrypoint waits up to `CMS_WAIT_SECONDS` (default 300) for
+  `${PAYLOAD_URL}/api/globals/site_settings`, then runs `astro build`. If the CMS
+  stays unreachable it exits non-zero and the restart policy retries, rather than
+  serving an empty site.
 
 ## Tech Stack
 

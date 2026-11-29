@@ -1,0 +1,37 @@
+# Single-origin routing for the blog stack.
+#
+# In production everything is reached on one port (4200 on the host, 80 here):
+#
+#   http://<host>:4200/          -> Astro blog        (web:4100)
+#   http://<host>:4200/admin     -> Payload admin     (cms:4201)
+#   http://<host>:4200/api/*     -> Payload REST API, media, auth (cms:4201)
+#   http://<host>:4200/_next/*   -> Next.js assets for the admin  (cms:4201)
+#   http://<host>:4200/preview/* -> CMS preview handshake         (cms:4201)
+#
+# The blog's own endpoints live under /blog-api/* so that /api/* can belong to
+# the CMS (see web/src/pages/blog-api).
+:80 {
+	encode zstd gzip
+
+	handle /admin* {
+		reverse_proxy cms:4201
+	}
+
+	# Payload's admin is a Next.js app; its bundles are served from /_next.
+	handle /_next/* {
+		reverse_proxy cms:4201
+	}
+
+	handle /api/* {
+		reverse_proxy cms:4201
+	}
+
+	handle /preview/* {
+		reverse_proxy cms:4201
+	}
+
+	# Everything else is the Astro blog (static pages, /blog-api, /cms-preview).
+	handle {
+		reverse_proxy web:4100
+	}
+}

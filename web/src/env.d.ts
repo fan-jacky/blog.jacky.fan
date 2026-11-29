@@ -6,7 +6,7 @@ interface ImportMetaEnv {
     readonly PAYLOAD_URL?: string
     /** Payload API key used to fetch draft posts for preview */
     readonly PAYLOAD_API_KEY?: string
-    /** Shared secret validating /api/preview requests from the CMS */
+    /** Shared secret validating /blog-api/preview requests from the CMS */
     readonly PREVIEW_SECRET?: string
     /** Public CMS origin exposed to the browser (empty string = same-origin proxy mode) */
     readonly PUBLIC_PAYLOAD_URL?: string

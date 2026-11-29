@@ -16,7 +16,7 @@ interface Props {
 
 export async function getStaticPaths() {
     // One fetch of all published posts (depth 1, published only, sorted
-    // -publishedDate) — mirrors /api/payload-posts plus /api/payload-post/[slug]
+    // -publishedDate) — mirrors /blog-api/payload-posts plus /blog-api/payload-post/[slug]
     // for every article page.
     const posts = await fetchPayloadPosts({ depth: 1 })
 

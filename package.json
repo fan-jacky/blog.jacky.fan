@@ -9,6 +9,7 @@
     "dev": "pnpm --dir web dev",
     "build": "pnpm --dir web build",
     "check": "pnpm --dir web check",
-    "dev:full": "bash ./scripts/dev.sh"
+    "dev:full": "bash ./scripts/dev.sh",
+    "serve": "docker compose build && docker compose up"
   }
 }

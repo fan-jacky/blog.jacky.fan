@@ -21,7 +21,9 @@ interface Props {
 const props = Astro.props
 
 // Mirrors the Vue version's `config.public.payloadUrl || config.payloadUrl`.
-const MEDIA_BASE = import.meta.env.PUBLIC_PAYLOAD_URL || import.meta.env.PAYLOAD_URL || ''
+// Empty = same-origin: media is served through the /api proxy (see Caddyfile),
+// so relative URLs work in dev and production alike.
+const MEDIA_BASE = (import.meta.env.PUBLIC_PAYLOAD_URL || '').replace(/\/$/, '')
 
 interface UploadMediaValue {
     id?: unknown

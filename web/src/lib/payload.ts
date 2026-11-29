@@ -147,7 +147,7 @@ export function toPayloadPostSummary(post: PayloadPost): PayloadPostSummary {
 
 /**
  * Read the `payload-preview` flag cookie from a Request (server endpoints).
- * The cookie is a non-sensitive flag; the secret handshake happens in /api/preview.
+ * The cookie is a non-sensitive flag; the secret handshake happens in /blog-api/preview.
  */
 export function isPayloadPreviewRequest(request: Request): boolean {
     const cookieHeader = request.headers.get('cookie') ?? ''

@@ -23,7 +23,7 @@ export const GET: APIRoute = async ({ request, params }) => {
   try {
     // Draft content is only served when the preview flag cookie is present.
     // The cookie itself is a non-sensitive flag; the secret handshake happens
-    // in /api/preview.
+    // in /blog-api/preview.
     const draft = isPayloadPreviewRequest(request)
     const post = await fetchPayloadPostBySlug(slug, { draft })
 

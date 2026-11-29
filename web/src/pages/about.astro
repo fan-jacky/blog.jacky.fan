@@ -6,7 +6,7 @@ import SlateRenderer from '@/components/content/SlateRenderer.astro'
 import type { SlateNode } from '@/types/slate'
 import { fetchPayloadAbout } from '@/lib/payload'
 
-// Mirrors /api/payload-about (GET /api/globals/about).
+// Mirrors /blog-api/payload-about (GET /api/globals/about).
 const about = await fetchPayloadAbout()
 
 const bodyNodes: SlateNode[] = about.body ?? []

@@ -15,7 +15,7 @@ export async function GET(_: Request, { params }: Params) {
     return new NextResponse('PREVIEW_SECRET is not configured.', { status: 500 })
   }
 
-  const url = new URL('/api/preview', siteURL)
+  const url = new URL('/blog-api/preview', siteURL)
   url.searchParams.set('secret', previewSecret)
   url.searchParams.set('slug', slug)
 

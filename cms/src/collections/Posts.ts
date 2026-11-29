@@ -50,7 +50,7 @@ const Posts: CollectionConfig = {
           return null
         }
 
-        const previewURL = new URL('/api/preview', siteURL)
+        const previewURL = new URL('/blog-api/preview', siteURL)
         previewURL.searchParams.set('secret', previewSecret)
         previewURL.searchParams.set('slug', data.slug)
 

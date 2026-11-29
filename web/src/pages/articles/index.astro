@@ -11,9 +11,9 @@ import {
   resolvePayloadMediaAlt,
   resolvePayloadMediaUrl,
 } from '@/lib/payloadPost'
-import { fetchPayloadPosts, getPayloadConnection, toPayloadPostSummary } from '@/lib/payload'
+import { fetchPayloadPosts, toPayloadPostSummary } from '@/lib/payload'
 
-// Mirrors /api/payload-posts (depth 1, published only, sorted -publishedDate).
+// Mirrors /blog-api/payload-posts (depth 1, published only, sorted -publishedDate).
 const articles = (await fetchPayloadPosts({ depth: 1 })).map(toPayloadPostSummary)
 
 const categoryOptions = (() => {
@@ -34,9 +34,9 @@ const categoryOptions = (() => {
 const filteredArticles = articles
 
 // Media URLs are relative to the CMS origin when stored as relative paths.
-// The public origin wins so browser-reachable URLs are emitted (same
-// precedence as the Nuxt version: public.payloadUrl || payloadUrl).
-const cmsBaseUrl = import.meta.env.PUBLIC_PAYLOAD_URL || getPayloadConnection().payloadURL
+// Empty public URL = same-origin proxy mode, where relative URLs are served by
+// the /api proxy in both dev and production.
+const cmsBaseUrl = import.meta.env.PUBLIC_PAYLOAD_URL || ''
 
 function getImageUrl(article: PayloadPostSummary): string {
   return resolvePayloadMediaUrl(article.featuredImage, cmsBaseUrl)

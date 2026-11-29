@@ -9,8 +9,20 @@ This document describes how to deploy the blog and Payload CMS using Docker Comp
 | Service    | Description                                  | Default Port |
 |------------|----------------------------------------------|--------------|
 | `mongodb`  | MongoDB 7 database used by Payload CMS       | (internal)   |
-| `cms`      | Payload CMS admin panel and REST API         | `3001`       |
-| `web`      | Astro blog (static HTML + preview endpoints) | `3000`       |
+| `cms`      | Payload CMS admin panel and REST API         | `4201` (debug) |
+| `web`      | Astro blog (static HTML + preview endpoints) | `4100` (internal) |
+| `proxy`    | Single-origin reverse proxy (Caddy)          | `4200`       |
+
+Everything is reached through the proxy on one port:
+
+| URL                                  | Goes to                          |
+|--------------------------------------|----------------------------------|
+| `http://<host>:4200/`                | Astro blog                       |
+| `http://<host>:4200/admin`           | Payload admin panel              |
+| `http://<host>:4200/api/*`           | Payload REST API, media, auth    |
+| `http://<host>:4200/_next/*`         | Admin (Next.js) assets           |
+| `http://<host>:4200/preview/*`       | CMS preview handshake            |
+| `http://<host>:4200/blog-api/*`      | Blog endpoints (preview, data)   |
 
 ---
 
@@ -44,8 +56,8 @@ Edit `.env` and fill in:
 | Variable          | Description                                                                 |
 |-------------------|-----------------------------------------------------------------------------|
 | `PREVIEW_SECRET`  | A random string shared with the CMS to authenticate preview requests        |
-| `PAYLOAD_URL`     | Internal Docker network URL for the CMS (leave as `http://cms:3001`)        |
-| `PUBLIC_PAYLOAD_URL` | Public URL where the CMS is reachable from the browser. This must exactly match the CMS origin, including `https://` when applicable. Leave empty for proxy mode (browser calls go through the web server's `/api/*` proxy). |
+| `PAYLOAD_URL`     | Internal Docker network URL for the CMS (leave as `http://cms:4201`)        |
+| `PUBLIC_PAYLOAD_URL` | Public CMS origin exposed to the browser. **Leave empty** (recommended): the site is single-origin and browser calls to `/admin`, `/api`, `/_next` and `/preview` are routed to the CMS by the bundled proxy. Set it only if the CMS is served from a different public origin. |
 | `PAYLOAD_API_KEY` | API key generated from a CMS user (see step 4)                              |
 | `PUBLIC_GTAG_ID`  | (Optional) Google Analytics measurement ID                                  |
 
@@ -61,8 +73,9 @@ Edit `cms/.env` and fill in:
 |-----------------------------|---------------------------------------------------------------------|
 | `PAYLOAD_SECRET`            | A long random string used to sign JWTs — keep this secret          |
 | `PREVIEW_SECRET`            | Must match `PREVIEW_SECRET` in the blog `.env`                     |
-| `PAYLOAD_PUBLIC_SERVER_URL` | Public URL where the CMS admin is accessible, e.g. `https://cms.example.com`. Leave blank for local/LAN development to use the current request origin. |
-| `PAYLOAD_PUBLIC_SITE_URL`   | Public URL of the blog, e.g. `https://blog.example.com`            |
+| `PAYLOAD_PUBLIC_SERVER_URL` | Public origin of the CMS, e.g. `https://blog.example.com`. With the single-origin proxy this is the same URL as the blog; leave blank to use the request origin. |
+| `PAYLOAD_PUBLIC_SITE_URL`   | Public origin of the blog, e.g. `https://blog.example.com`. `docker compose` reads it from the **root** `.env` (default `http://localhost:4200`) for the CMS container. |
+| `PAYLOAD_PUBLIC_SITE_URLS`  | Additional CORS/CSRF origins, comma-separated (optional)           |
 
 Generate strong secrets with:
 
@@ -79,9 +92,13 @@ docker compose up -d --build
 ```
 
 This will:
-1. Build the Payload CMS image and the Nuxt blog image.
-2. Pull the MongoDB image.
-3. Start all three services in the background.
+1. Build the Payload CMS image and the Astro blog image.
+2. Pull the MongoDB and Caddy images.
+3. Start all services in the background (including the single-origin `proxy`).
+
+The `web` image build does **not** need a running CMS. When the `web` container
+starts, it waits for the CMS and then prerenders the static pages (see step 7),
+so the blog is ready a few seconds after the CMS is.
 
 Check that all containers are running:
 
@@ -100,6 +117,15 @@ docker compose logs -f cms
 docker compose logs -f web
 ```
 
+The `web` logs show the start-up flow:
+
+```
+[web] Waiting for CMS at http://cms:4201 (timeout 300s)...
+[web] CMS is reachable. Prerendering static pages...
+...
+[web] Prerender complete. Starting server on 0.0.0.0:4100.
+```
+
 ---
 
 ## 4. Create the first CMS admin user
@@ -107,8 +133,11 @@ docker compose logs -f web
 On first boot, Payload CMS has no users. Visit the admin panel to create the initial admin account:
 
 ```
-http://<your-server-ip>:3001/admin
+http://<your-server-ip>:4200/admin
 ```
+
+The admin is reachable on the same origin as the blog, so no separate CMS port
+is needed. (The CMS container also still publishes `4201` for direct debugging.)
 
 Follow the on-screen prompts to create a user with the **Admin** role.
 
@@ -154,22 +183,24 @@ docker compose up -d --build
 
 Only changed services are rebuilt. MongoDB data is persisted in the `mongodb_data` volume.
 
-### Rebuilding after publishing content
+### Refreshing content after publishing
 
-The Astro frontend prerenders all public pages to **static HTML at image build
-time**. After publishing or editing a post in the CMS, rebuild the `web` service
-to bake the new content into the static pages:
+The Astro frontend prerenders all public pages to **static HTML**. In Docker
+that prerender runs when the `web` container starts, so after publishing or
+editing a post in the CMS just restart it:
 
 ```bash
-docker compose build web && docker compose up -d web
+docker compose restart web
 ```
 
-Automate this with a webhook or a cron job on the server. The CMS **must be
-running and reachable from the build container** when the `web` image is built —
-an unreachable CMS fails the build (`Could not reach CMS at …`) instead of
-shipping empty pages. On the **first** deploy, start MongoDB and the CMS first,
-then build `web`. The live preview page and the `/api/*` endpoints are always
-served fresh and are not affected by build staleness.
+The container re-runs `astro build` against the live CMS and then serves the new
+pages. No image rebuild is needed for content changes. Automate this with a
+webhook or a cron job on the server.
+
+The prerender is strict: if the CMS is unreachable or returns an error at start,
+`web` exits with a clear message and the restart policy retries instead of
+serving empty pages. The live preview page and the `/blog-api/*` endpoints are always
+served fresh and are not affected by prerender staleness.
 
 ---
 
@@ -224,20 +255,27 @@ docker run --rm \
 
 ---
 
-## 10. Reverse proxy (optional)
+## 10. Single origin, HTTPS and ports
 
-For production, place a reverse proxy (e.g. Nginx or Caddy) in front of both services to enable HTTPS.
+The stack ships with a Caddy reverse proxy (`proxy` service, `Caddyfile`) so the
+blog and the CMS admin share **one origin**:
 
-Example Caddy configuration:
+- `/admin`, `/_next/*`, `/api/*` and `/preview/*` → the CMS (`cms:4201`)
+- everything else → the Astro blog (`web:4100`)
 
-```caddyfile
-blog.example.com {
-    reverse_proxy web:3000
-}
+The proxy is published on host port `4200`; `web` is internal-only and `cms`
+still publishes `4201` for direct debugging. To force a single exposed port,
+remove the `4201:4201` mapping from the `cms` service.
 
-cms.example.com {
-    reverse_proxy cms:3001
-}
+The bundled proxy serves plain HTTP. To add TLS, put your own Nginx/Caddy in
+front of `http://<host>:4200` (recommended, keeps the stack unchanged), or
+replace the proxy service with a config that terminates TLS. Either way, set in
+`cms/.env`:
+
+```bash
+PAYLOAD_PUBLIC_SERVER_URL=https://blog.example.com   # public origin of the CMS
+PAYLOAD_PUBLIC_SITE_URL=https://blog.example.com     # public origin of the blog
 ```
 
-Add the Caddy service to `docker-compose.yml` on the same `blog_network` and update `PAYLOAD_PUBLIC_SERVER_URL` / `PAYLOAD_PUBLIC_SITE_URL` in the respective `.env` files.
+With a single origin both values are the same URL, so admin links, media URLs
+and preview redirects all stay within the proxied host.

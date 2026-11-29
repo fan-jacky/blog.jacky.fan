@@ -15,8 +15,8 @@ let post: PayloadPost | null = null
 if (slug) {
   try {
     // Draft content is only served when the preview flag cookie is present,
-    // mirroring /api/payload-post/[slug] (the secret handshake happens in
-    // /api/preview; the cookie itself is a non-sensitive flag).
+    // mirroring /blog-api/payload-post/[slug] (the secret handshake happens in
+    // /blog-api/preview; the cookie itself is a non-sensitive flag).
     post = await fetchPayloadPostBySlug(slug, { draft: isPreviewRequest })
   } catch (error: unknown) {
     console.error('[cms-preview] Failed to fetch post from CMS:', error)

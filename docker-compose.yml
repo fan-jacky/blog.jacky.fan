@@ -33,6 +33,9 @@ services:
     environment:
       DATABASE_URI: mongodb://mongodb:27017/blog-cms
       PORT: "4201"
+      # Public origin of the site (blog + /admin share it through the proxy).
+      # On a server, set it to the real public URL in the root .env.
+      PAYLOAD_PUBLIC_SITE_URL: ${PAYLOAD_PUBLIC_SITE_URL:-http://localhost:4200}
     volumes:
       - cms_uploads:/app/uploads
     ports:
@@ -52,12 +55,25 @@ services:
       - .env
     environment:
       PAYLOAD_URL: http://cms:4201
-      # Empty = proxy mode: browser-side CMS calls (live preview) go to
-      # same-origin /api/*, and the Astro server proxies them to the internal
-      # CMS container (cms:4201).
+      # Empty = same-origin: media and live-preview calls are emitted as
+      # relative URLs and reach the CMS through the proxy's /api route.
       PUBLIC_PAYLOAD_URL: ""
+    networks:
+      - blog_network
+
+  # ── Single-origin reverse proxy ───────────────────────────────────────────────
+  # One port for everything: /admin, /api, /_next and /preview go to the CMS,
+  # everything else to the Astro blog. See Caddyfile.
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+      - cms
     ports:
-      - "4200:4100"
+      - "4200:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
       - blog_network
 

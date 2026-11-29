@@ -144,6 +144,7 @@ fi
 
 log "Starting Astro dev server on port $WEB_PORT..."
 log "Blog will be available at http://localhost:$WEB_PORT"
+log "CMS admin will be available at http://localhost:$WEB_PORT/admin (proxied)"
 (cd "$ROOT_DIR/web" && pnpm run dev) &
 WEB_PID=$!
 wait "$WEB_PID"

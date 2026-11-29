@@ -19,7 +19,9 @@ interface Props {
 
 const props = Astro.props
 
-const MEDIA_BASE = import.meta.env.PUBLIC_PAYLOAD_URL || import.meta.env.PAYLOAD_URL || ''
+// Empty = same-origin: media is served through the /api proxy (see Caddyfile),
+// so relative URLs work in dev and production alike.
+const MEDIA_BASE = (import.meta.env.PUBLIC_PAYLOAD_URL || '').replace(/\/$/, '')
 
 function resolveMediaUrl(image: PayloadPost['featuredImage']): string {
     if (!image || typeof image !== 'object' || !image.url) {
