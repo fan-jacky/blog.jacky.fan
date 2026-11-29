@@ -31,6 +31,8 @@ export default defineConfig({
                 '/api': { target: CMS_DEV_URL, changeOrigin: true },
                 // CMS -> site preview handshake (the admin Preview button).
                 '/preview': { target: CMS_DEV_URL, changeOrigin: true },
+                // Next.js dev endpoints (stack trace frames, dev overlay font).
+                '/__nextjs': { target: CMS_DEV_URL, changeOrigin: true },
             },
         },
     },

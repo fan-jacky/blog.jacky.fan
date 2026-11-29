@@ -1,12 +1,13 @@
 # Single-origin routing for the blog stack.
 #
-# In production everything is reached on one port (4200 on the host, 80 here):
+# In production everything is reached on one port (4100 on the host, 80 here —
+# the same port `astro dev` uses, so the URL is identical in both modes):
 #
-#   http://<host>:4200/          -> Astro blog        (web:4100)
-#   http://<host>:4200/admin     -> Payload admin     (cms:4201)
-#   http://<host>:4200/api/*     -> Payload REST API, media, auth (cms:4201)
-#   http://<host>:4200/_next/*   -> Next.js assets for the admin  (cms:4201)
-#   http://<host>:4200/preview/* -> CMS preview handshake         (cms:4201)
+#   http://<host>:4100/          -> Astro blog        (web:4100)
+#   http://<host>:4100/admin     -> Payload admin     (cms:4201)
+#   http://<host>:4100/api/*     -> Payload REST API, media, auth (cms:4201)
+#   http://<host>:4100/_next/*   -> Next.js assets for the admin  (cms:4201)
+#   http://<host>:4100/preview/* -> CMS preview handshake         (cms:4201)
 #
 # The blog's own endpoints live under /blog-api/* so that /api/* can belong to
 # the CMS (see web/src/pages/blog-api).

@@ -35,11 +35,13 @@ services:
       PORT: "4201"
       # Public origin of the site (blog + /admin share it through the proxy).
       # On a server, set it to the real public URL in the root .env.
-      PAYLOAD_PUBLIC_SITE_URL: ${PAYLOAD_PUBLIC_SITE_URL:-http://localhost:4200}
+      PAYLOAD_PUBLIC_SITE_URL: ${PAYLOAD_PUBLIC_SITE_URL:-http://localhost:4100}
     volumes:
       - cms_uploads:/app/uploads
     ports:
-      - "4201:4201"
+      # Host 4101 matches the native dev CMS, so the admin port is the same
+      # in dev and production (the proxy hides it behind /admin either way).
+      - "4101:4201"
     networks:
       - blog_network
 
@@ -71,7 +73,8 @@ services:
       - web
       - cms
     ports:
-      - "4200:80"
+      # Host 4100 matches the Astro dev port: same URL in dev and production.
+      - "4100:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     networks:

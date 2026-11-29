@@ -39,12 +39,16 @@ docker compose down      # MongoDB
 
 ## Port Map
 
-| Service   | Dev Port | Docker Port | Production |
-|-----------|----------|-------------|------------|
-| MongoDB   | 27019    | 27017 (internal) | 27028 (rpi5-1) |
-| CMS       | 4101     | 4201        | 4201 (direct, debug) |
-| Astro     | 4100     | 4100 (internal) | internal |
-| Caddy proxy | —      | —           | 4200 → web + cms |
+Host-facing ports are identical in dev and production (run one at a time):
+
+| Service     | Dev (host) | Production (host) | Container |
+|-------------|-----------|-------------------|-----------|
+| Blog        | 4100      | 4100 (Caddy)      | web 4100  |
+| CMS admin   | 4101      | 4101 (direct/debug) | cms 4201 |
+| MongoDB     | 27019     | 27028 (rpi5-1)    | 27017     |
+
+The app is always on **4100**, so `http://localhost:4100` and
+`http://localhost:4100/admin` work the same in both modes.
 
 ## Single origin (admin on the blog's port)
 
@@ -58,11 +62,19 @@ another port:
 
 - **Dev**: Vite proxy in `web/astro.config.mjs` → `http://localhost:4101`.
 - **Production**: the `proxy` service (Caddy, `Caddyfile`) → `cms:4201` / `web:4100`,
-  published on `4200`.
+  published on host `4100` (same as dev). The CMS also publishes host `4101` for
+  direct debugging.
 - Astro's own endpoints live under **`/blog-api/*`** (`web/src/pages/blog-api`),
   which keeps `/api/*` free for the CMS. When adding an endpoint, put it there.
 - Media URLs stay relative (`PUBLIC_PAYLOAD_URL=` empty) and are served through
   the same `/api` route.
+- **Server Actions must trust the proxy origin.** Next.js compares the browser's
+  `Origin` host with the `Host`/`x-forwarded-host` of the request and rejects
+  mismatches with `Invalid Server Actions request.` (E80) — which is what happens
+  when the admin is proxied from `:4100` to `:4101`. `cms/next.config.ts` lists
+  the allowed hosts (`experimental.serverActions.allowedOrigins`) and adds
+  `CMS_ALLOWED_ORIGINS`, `PAYLOAD_PUBLIC_SITE_URL` and `PAYLOAD_PUBLIC_SITE_URLS`
+  to them, so any new public origin/tunnel must be added to one of those.
 
 ## .env — Local vs Production
 

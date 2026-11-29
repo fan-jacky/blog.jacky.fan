@@ -9,20 +9,20 @@ This document describes how to deploy the blog and Payload CMS using Docker Comp
 | Service    | Description                                  | Default Port |
 |------------|----------------------------------------------|--------------|
 | `mongodb`  | MongoDB 7 database used by Payload CMS       | (internal)   |
-| `cms`      | Payload CMS admin panel and REST API         | `4201` (debug) |
+| `cms`      | Payload CMS admin panel and REST API         | `4101` (debug) |
 | `web`      | Astro blog (static HTML + preview endpoints) | `4100` (internal) |
-| `proxy`    | Single-origin reverse proxy (Caddy)          | `4200`       |
+| `proxy`    | Single-origin reverse proxy (Caddy)          | `4100`       |
 
 Everything is reached through the proxy on one port:
 
 | URL                                  | Goes to                          |
 |--------------------------------------|----------------------------------|
-| `http://<host>:4200/`                | Astro blog                       |
-| `http://<host>:4200/admin`           | Payload admin panel              |
-| `http://<host>:4200/api/*`           | Payload REST API, media, auth    |
-| `http://<host>:4200/_next/*`         | Admin (Next.js) assets           |
-| `http://<host>:4200/preview/*`       | CMS preview handshake            |
-| `http://<host>:4200/blog-api/*`      | Blog endpoints (preview, data)   |
+| `http://<host>:4100/`                | Astro blog                       |
+| `http://<host>:4100/admin`           | Payload admin panel              |
+| `http://<host>:4100/api/*`           | Payload REST API, media, auth    |
+| `http://<host>:4100/_next/*`         | Admin (Next.js) assets           |
+| `http://<host>:4100/preview/*`       | CMS preview handshake            |
+| `http://<host>:4100/blog-api/*`      | Blog endpoints (preview, data)   |
 
 ---
 
@@ -74,7 +74,7 @@ Edit `cms/.env` and fill in:
 | `PAYLOAD_SECRET`            | A long random string used to sign JWTs — keep this secret          |
 | `PREVIEW_SECRET`            | Must match `PREVIEW_SECRET` in the blog `.env`                     |
 | `PAYLOAD_PUBLIC_SERVER_URL` | Public origin of the CMS, e.g. `https://blog.example.com`. With the single-origin proxy this is the same URL as the blog; leave blank to use the request origin. |
-| `PAYLOAD_PUBLIC_SITE_URL`   | Public origin of the blog, e.g. `https://blog.example.com`. `docker compose` reads it from the **root** `.env` (default `http://localhost:4200`) for the CMS container. |
+| `PAYLOAD_PUBLIC_SITE_URL`   | Public origin of the blog, e.g. `https://blog.example.com`. `docker compose` reads it from the **root** `.env` (default `http://localhost:4100`) for the CMS container. |
 | `PAYLOAD_PUBLIC_SITE_URLS`  | Additional CORS/CSRF origins, comma-separated (optional)           |
 
 Generate strong secrets with:
@@ -133,11 +133,11 @@ The `web` logs show the start-up flow:
 On first boot, Payload CMS has no users. Visit the admin panel to create the initial admin account:
 
 ```
-http://<your-server-ip>:4200/admin
+http://<your-server-ip>:4100/admin
 ```
 
 The admin is reachable on the same origin as the blog, so no separate CMS port
-is needed. (The CMS container also still publishes `4201` for direct debugging.)
+is needed. (The CMS container also still publishes `4101` for direct debugging.)
 
 Follow the on-screen prompts to create a user with the **Admin** role.
 
@@ -263,12 +263,13 @@ blog and the CMS admin share **one origin**:
 - `/admin`, `/_next/*`, `/api/*` and `/preview/*` → the CMS (`cms:4201`)
 - everything else → the Astro blog (`web:4100`)
 
-The proxy is published on host port `4200`; `web` is internal-only and `cms`
-still publishes `4201` for direct debugging. To force a single exposed port,
-remove the `4201:4201` mapping from the `cms` service.
+The proxy is published on host port `4100` — the same port `astro dev` uses, so
+the URL is identical in development and production (run one at a time). `web`
+is internal-only; `cms` publishes host `4101` for direct debugging. To force a
+single exposed port, remove the `4101:4201` mapping from the `cms` service.
 
 The bundled proxy serves plain HTTP. To add TLS, put your own Nginx/Caddy in
-front of `http://<host>:4200` (recommended, keeps the stack unchanged), or
+front of `http://<host>:4100` (recommended, keeps the stack unchanged), or
 replace the proxy service with a config that terminates TLS. Either way, set in
 `cms/.env`:
 
