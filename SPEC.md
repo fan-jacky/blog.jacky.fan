@@ -429,7 +429,7 @@ useLivePreview → POST /blog-api/payload-live-preview/<endpoint>
 | `SITE_INTERNAL_URL` | cms | Where hooks reach the blog (`http://web:4100` in Docker) |
 | `PORT` | cms | CMS listen port (`4201` in compose, `4101` native) |
 | `HOST_PORT_PROXY` | Docker Compose | Host port published by the Caddy proxy (default `4100`; `4200` on rpi5-1) |
-| `HOST_PORT_CMS` | Docker Compose | Host port for direct CMS/admin debugging (default `4101`; `4201` on rpi5-1) |
+| `HOST_PORT_CMS` | Docker Compose | Loopback-only (`127.0.0.1`) host port for direct CMS debugging, not the admin entry point (default `4101`; `4201` on rpi5-1) |
 | `HOST_PORT_MONGO` | Docker Compose | Host port for MongoDB debugging/backups (default and rpi5-1 value `27019`) |
 
 Files:
@@ -446,7 +446,7 @@ read at runtime via `process.env`. `.env` files are gitignored.
 | Service | Image/build | Ports | Key config |
 |---------|-------------|-------|------------|
 | `mongodb` | `mongo:7` | `"${HOST_PORT_MONGO:-27019}:27017"` | volume `mongodb_data`, healthcheck |
-| `cms` | `./cms/Dockerfile` | `"${HOST_PORT_CMS:-4101}:4201"` | `DATABASE_URI=mongodb://mongodb:27017/blog-cms`, `SITE_INTERNAL_URL=http://web:4100` |
+| `cms` | `./cms/Dockerfile` | `"127.0.0.1:${HOST_PORT_CMS:-4101}:4201"` | `DATABASE_URI=mongodb://mongodb:27017/blog-cms`, `SITE_INTERNAL_URL=http://web:4100` |
 | `web` | `./web/Dockerfile` | internal `4100` | `PAYLOAD_URL=http://cms:4201`, `PUBLIC_PAYLOAD_URL=""` |
 | `proxy` | `caddy:2-alpine` | `"${HOST_PORT_PROXY:-4100}:80"` | mounts `Caddyfile` |
 

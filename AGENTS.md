@@ -64,14 +64,16 @@ docker compose down      # MongoDB
 Container ports are fixed. HOST ports come from `HOST_PORT_PROXY`,
 `HOST_PORT_CMS` and `HOST_PORT_MONGO` in the root `.env`, defaulting to
 **4100 / 4101 / 27019** so local development keeps working unchanged.
-Production on rpi5-1 sets **4200 / 4201 / 27019** because the cloudflared
-tunnel targets `localhost:4200` (`blog.jacky.fan`) and `localhost:4201`
-(`cms-blog.jacky.fan`):
+Production on rpi5-1 sets **4200 / 4201 / 27019**. The cloudflared tunnel
+targets `localhost:4200` (`blog.jacky.fan`), and the public site and `/admin`
+share that **one host port** (`HOST_PORT_PROXY`) via the Caddy proxy.
+`HOST_PORT_CMS` is bound to `127.0.0.1` for debugging only and is no longer the
+admin entry point; `cms-blog.jacky.fan` is being retired:
 
 | Service     | Dev (host) | Production (host) | Container |
 |-------------|-----------|-------------------|-----------|
-| Blog        | 4100      | 4200 (Caddy, rpi5-1) | web 4100  |
-| CMS admin   | 4101      | 4201 (direct/debug) | cms 4201 |
+| Blog        | 4100      | 4200 (Caddy, rpi5-1; blog + /admin) | web 4100  |
+| CMS admin   | 4101 (direct/debug) | 4201 (127.0.0.1, debug only) | cms 4201 |
 | MongoDB     | 27019     | 27019 (rpi5-1)    | 27017     |
 
 With the defaults, `http://localhost:4100` and
@@ -80,7 +82,7 @@ With the defaults, `http://localhost:4100` and
 ## Single origin (admin on the blog's port)
 
 Both setups serve the CMS admin from the blog's origin, so `/admin` never needs
-another port:
+another public port:
 
 | Path | Routed to |
 |------|-----------|
@@ -89,8 +91,11 @@ another port:
 
 - **Dev**: Vite proxy in `web/astro.config.mjs` → `http://localhost:4101`.
 - **Production**: the `proxy` service (Caddy, `Caddyfile`) → `cms:4201` / `web:4100`,
-  published on host `4100` by default (`4200` on rpi5-1). The CMS also publishes
-  host `4101` by default (`4201` on rpi5-1) for direct debugging.
+  published on host `4100` by default (`4200` on rpi5-1). The public site and
+  `/admin` share this one `HOST_PORT_PROXY`; the separate
+  `cms-blog.jacky.fan` hostname is being retired. The CMS also publishes host
+  `4101` by default (`4201` on rpi5-1) on `127.0.0.1` for direct debugging only,
+  not as the admin entry point.
 - Astro's own endpoints live under **`/blog-api/*`** (`web/src/pages/blog-api`),
   which keeps `/api/*` free for the CMS. When adding an endpoint, put it there.
 - Media URLs stay relative (`PUBLIC_PAYLOAD_URL=` empty) and are served through

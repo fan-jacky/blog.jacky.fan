@@ -48,8 +48,11 @@ services:
     ports:
       # Host port comes from .env (HOST_PORT_CMS); container port is fixed.
       # Defaults to 4101 to match the native dev CMS; rpi5-1 publishes 4201
-      # because cloudflared routes cms-blog.jacky.fan -> localhost:4201.
-      - "${HOST_PORT_CMS:-4101}:4201"
+      # on 127.0.0.1 for direct CMS debugging.
+      # The bind is loopback-only because the public entry is the proxy
+      # (single origin: blog.jacky.fan serves both the blog and /admin).
+      # Debug it with `ssh -L 4201:127.0.0.1:4201 rpi5-1`.
+      - "127.0.0.1:${HOST_PORT_CMS:-4101}:4201"
     networks:
       - blog_network
 

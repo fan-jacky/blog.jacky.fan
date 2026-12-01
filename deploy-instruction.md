@@ -61,14 +61,15 @@ Edit `.env` and fill in:
 | `PAYLOAD_API_KEY` | API key generated from a CMS user (see step 4)                              |
 | `PUBLIC_GTAG_ID`  | (Optional) Google Analytics measurement ID                                  |
 | `HOST_PORT_PROXY` | Host port published by the Caddy proxy (default `4100`; production rpi5-1 uses `4200`) |
-| `HOST_PORT_CMS`   | Host port for direct CMS/admin debugging (default `4101`; production uses `4201`) |
+| `HOST_PORT_CMS`   | Loopback-only (`127.0.0.1`) host port for direct CMS debugging, not the admin entry point (default `4101`; production uses `4201`) |
 | `HOST_PORT_MONGO` | Host port for MongoDB debugging/backups (default and production value `27019`) |
 
 These are **HOST ports only** and must not be named `PORT`, which is the
 in-container listen port. After changing them, run `docker compose up -d` to
 recreate the affected containers. On rpi5-1, set the three values to
 `4200`/`4201`/`27019`; the cloudflared tunnel routes `blog.jacky.fan` to
-`localhost:4200` and `cms-blog.jacky.fan` to `localhost:4201`.
+`localhost:4200`. The CMS port is loopback-only for debugging, and the separate
+`cms-blog.jacky.fan` hostname is being retired.
 
 ### CMS (`cms` service)
 
@@ -283,10 +284,13 @@ Container ports are fixed, while host ports are configured in the root `.env`:
 `HOST_PORT_PROXY` (default `4100`), `HOST_PORT_CMS` (default `4101`) and
 `HOST_PORT_MONGO` (default `27019`). The defaults match native development.
 Production on rpi5-1 uses `4200`/`4201`/`27019`, with cloudflared targeting
-`localhost:4200` for `blog.jacky.fan` and `localhost:4201` for
-`cms-blog.jacky.fan`. `web` is internal-only; `cms` publishes its configured
-host port for direct debugging. To force a single exposed port, remove the
-`"${HOST_PORT_CMS:-4101}:4201"` mapping from the `cms` service.
+`localhost:4200` for `blog.jacky.fan`. The blog and `/admin` share this **one
+origin and host port** (`HOST_PORT_PROXY`) through the Caddy proxy. `web` is
+internal-only; `cms` publishes `"127.0.0.1:${HOST_PORT_CMS:-4101}:4201"`, so
+`HOST_PORT_CMS` is loopback-only (`127.0.0.1`) for direct debugging and is not
+the admin entry point. The separate `cms-blog.jacky.fan` hostname is being
+retired. On rpi5-1, debug the CMS with
+`ssh -L 4201:127.0.0.1:4201 rpi5-1`.
 
 The bundled proxy serves plain HTTP. To add TLS, put your own Nginx/Caddy in
 front of the configured proxy host port (`4100` by default, `4200` on rpi5-1;
