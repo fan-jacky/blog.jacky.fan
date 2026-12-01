@@ -6,7 +6,11 @@ const Users: CollectionConfig = {
     useAPIKey: true,
     cookies: {
       sameSite: 'Lax',
-      secure: false,
+      // Sent over HTTPS only. The public entry is HTTPS (Cloudflare terminates
+      // TLS) and the plain-HTTP hop to the container is internal, so production
+      // must set this. Local dev runs over http://localhost:4101, where a Secure
+      // cookie would never be stored.
+      secure: process.env.NODE_ENV === 'production',
     },
   },
   admin: {
