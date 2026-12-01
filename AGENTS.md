@@ -61,16 +61,21 @@ docker compose down      # MongoDB
 
 ## Port Map
 
-Host-facing ports are identical in dev and production (run one at a time):
+Container ports are fixed. HOST ports come from `HOST_PORT_PROXY`,
+`HOST_PORT_CMS` and `HOST_PORT_MONGO` in the root `.env`, defaulting to
+**4100 / 4101 / 27019** so local development keeps working unchanged.
+Production on rpi5-1 sets **4200 / 4201 / 27019** because the cloudflared
+tunnel targets `localhost:4200` (`blog.jacky.fan`) and `localhost:4201`
+(`cms-blog.jacky.fan`):
 
 | Service     | Dev (host) | Production (host) | Container |
 |-------------|-----------|-------------------|-----------|
-| Blog        | 4100      | 4100 (Caddy)      | web 4100  |
-| CMS admin   | 4101      | 4101 (direct/debug) | cms 4201 |
-| MongoDB     | 27019     | 27028 (rpi5-1)    | 27017     |
+| Blog        | 4100      | 4200 (Caddy, rpi5-1) | web 4100  |
+| CMS admin   | 4101      | 4201 (direct/debug) | cms 4201 |
+| MongoDB     | 27019     | 27019 (rpi5-1)    | 27017     |
 
-The app is always on **4100**, so `http://localhost:4100` and
-`http://localhost:4100/admin` work the same in both modes.
+With the defaults, `http://localhost:4100` and
+`http://localhost:4100/admin` continue to work in local development.
 
 ## Single origin (admin on the blog's port)
 
@@ -84,8 +89,8 @@ another port:
 
 - **Dev**: Vite proxy in `web/astro.config.mjs` → `http://localhost:4101`.
 - **Production**: the `proxy` service (Caddy, `Caddyfile`) → `cms:4201` / `web:4100`,
-  published on host `4100` (same as dev). The CMS also publishes host `4101` for
-  direct debugging.
+  published on host `4100` by default (`4200` on rpi5-1). The CMS also publishes
+  host `4101` by default (`4201` on rpi5-1) for direct debugging.
 - Astro's own endpoints live under **`/blog-api/*`** (`web/src/pages/blog-api`),
   which keeps `/api/*` free for the CMS. When adding an endpoint, put it there.
 - Media URLs stay relative (`PUBLIC_PAYLOAD_URL=` empty) and are served through

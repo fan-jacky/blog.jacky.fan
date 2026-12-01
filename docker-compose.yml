@@ -8,7 +8,8 @@ services:
     volumes:
       - mongodb_data:/data/db
     ports:
-      - "27019:27017"
+      # Host port comes from .env (HOST_PORT_MONGO); container port is fixed.
+      - "${HOST_PORT_MONGO:-27019}:27017"
     networks:
       - blog_network
     healthcheck:
@@ -45,9 +46,10 @@ services:
     volumes:
       - cms_uploads:/app/uploads
     ports:
-      # Host 4101 matches the native dev CMS, so the admin port is the same
-      # in dev and production (the proxy hides it behind /admin either way).
-      - "4101:4201"
+      # Host port comes from .env (HOST_PORT_CMS); container port is fixed.
+      # Defaults to 4101 to match the native dev CMS; rpi5-1 publishes 4201
+      # because cloudflared routes cms-blog.jacky.fan -> localhost:4201.
+      - "${HOST_PORT_CMS:-4101}:4201"
     networks:
       - blog_network
 
@@ -85,8 +87,10 @@ services:
       - web
       - cms
     ports:
-      # Host 4100 matches the Astro dev port: same URL in dev and production.
-      - "4100:80"
+      # Host port comes from .env (HOST_PORT_PROXY); container port is fixed.
+      # Defaults to the Astro dev port (4100); rpi5-1 publishes 4200 because
+      # cloudflared routes blog.jacky.fan -> localhost:4200.
+      - "${HOST_PORT_PROXY:-4100}:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
