@@ -23,3 +23,10 @@ cms/src/secret.ts
 
 
 .playwright-mcp
+
+# Deployment snapshots and ad-hoc env copies — the repo is public, so a secret
+# copy must never become stageable. Rollback snapshots live outside the clone
+# (~/rollback/<date>/); this is the backstop.
+.rollback/
+.env.pre*
+.env.bak*
