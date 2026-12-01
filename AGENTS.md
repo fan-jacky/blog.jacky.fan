@@ -1,5 +1,26 @@
 # blog.jacky.fan — Local Development
 
+## Documentation contract (read before changing code)
+
+[`SPEC.md`](./SPEC.md) is the source of truth for system behavior: architecture,
+content model, routes, API contracts, cache tags, preview flow, env vars,
+invariants, and the change guide.
+
+**Every code change that alters behavior or contracts must update `SPEC.md` in
+the same change/commit.** This is not optional cleanup:
+
+- Add/remove/rename a route, endpoint, collection, global, block, field, env var,
+  cache tag, port, or proxied path → update the matching SPEC section.
+- Change rendering, caching/revalidation, preview, auth, or deployment behavior
+  → update that section and any affected invariant.
+- Move files or rename concepts → update the repository layout and change guide.
+- Behavior-preserving refactors (formatting, renames with no contract change) do
+  not need a SPEC edit unless they make the SPEC inaccurate.
+
+If code and SPEC disagree, the code wins — fix SPEC immediately in the same
+change. Do not add TODOs or aspirational behavior to SPEC; describe what the
+system actually does.
+
 ## Architecture
 
 ```
@@ -22,7 +43,8 @@ docker compose up -d mongodb
 cd cms && NODE_OPTIONS='--no-deprecation' npx next dev --webpack -p 4101
 
 # 3. Start Astro blog (native, port 4100)
-pnpm run dev        # = pnpm --dir web dev
+pnpm run dev        # = bash ./scripts/dev.sh (starts Mongo + CMS + web)
+# or, if Mongo/CMS are already running: pnpm --dir web dev
 ```
 
 Then visit **http://localhost:4100** — the blog and the CMS admin share that
@@ -103,12 +125,10 @@ Access the admin panel at **http://localhost:4100/admin** (same origin as the
 blog; the admin is proxied to the CMS on 4101). `http://localhost:4101/admin`
 still works for direct CMS debugging.
 
-Credentials: `admin@blog.local` / `Admin123!`.
+Credentials (if the user already exists): `admin@blog.local` / `Admin123!`.
 
-If no admin user exists, create one:
-```bash
-cd cms && npx tsx src/scripts/create-admin.ts
-```
+If no admin user exists yet, open `http://localhost:4100/admin` and use Payload's
+first-user form. There is no seed script in this repo.
 
 ## Rendering, Caching & Revalidation
 
