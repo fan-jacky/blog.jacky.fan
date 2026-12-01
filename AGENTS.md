@@ -74,7 +74,7 @@ admin entry point; `cms-blog.jacky.fan` is being retired:
 |-------------|-----------|-------------------|-----------|
 | Blog        | 4100      | 4200 (Caddy, rpi5-1; blog + /admin) | web 4100  |
 | CMS admin   | 4101 (direct/debug) | 4201 (127.0.0.1, debug only) | cms 4201 |
-| MongoDB     | 27019     | 27019 (rpi5-1)    | 27017     |
+| MongoDB     | 27019 (127.0.0.1, loopback-only) | 27019 (rpi5-1; 127.0.0.1, loopback-only) | 27017     |
 
 With the defaults, `http://localhost:4100` and
 `http://localhost:4100/admin` continue to work in local development.

@@ -9,7 +9,10 @@ services:
       - mongodb_data:/data/db
     ports:
       # Host port comes from .env (HOST_PORT_MONGO); container port is fixed.
-      - "${HOST_PORT_MONGO:-27019}:27017"
+      # The bind is loopback-only because backups use `docker exec` and nothing
+      # outside the host needs the database.
+      # Debug it with `ssh -L 27019:127.0.0.1:27019 rpi5-1`.
+      - "127.0.0.1:${HOST_PORT_MONGO:-27019}:27017"
     networks:
       - blog_network
     healthcheck:
