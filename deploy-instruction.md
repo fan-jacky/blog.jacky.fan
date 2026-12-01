@@ -176,6 +176,15 @@ a public repository are public. The runtime secret always comes from `cms/.env`.
 For reference, the measured local ARM64 images are 778 MB (`web`) and 1.82 GB
 (`cms`) as reported by `docker images`; registry download sizes will differ.
 
+Both published images are public, so they must never contain secrets. They do
+not: the image `Config.Env` holds only `PATH`, `NODE_VERSION`, `NODE_ENV` and
+`PORT`, neither image contains a `.env` file, and build-argument placeholders do
+not appear in the artifact. Runtime secrets (`PREVIEW_SECRET`,
+`PAYLOAD_API_KEY`, `REVALIDATE_SECRET`, `PAYLOAD_SECRET`, `DATABASE_URI`) are
+injected by Compose at run time; the bundles reference them only by name. The
+`cms` runner stage also deletes every `*.map` from `.next`, so no server source
+maps ship in the image.
+
 ### Local build (current path and fallback)
 
 ```bash
