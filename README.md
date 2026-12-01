@@ -1,3 +1,5 @@
+> **Note:** this repository now runs the **Astro 7 + Payload 3** stack on `dev` and `main`. The sections below still describe the previous Nuxt implementation. Current architecture: [`SPEC.md`](SPEC.md). Deployment: [`deploy-instruction.md`](deploy-instruction.md).
+
 [![wakatime](https://wakatime.com/badge/user/2cbd8003-b8b8-4565-92d7-ad9c23ff1846/project/ed273847-d383-4848-bc59-aa9c0f237566.svg)](https://wakatime.com/badge/user/2cbd8003-b8b8-4565-92d7-ad9c23ff1846/project/ed273847-d383-4848-bc59-aa9c0f237566)
 
 # Nuxt Blog
