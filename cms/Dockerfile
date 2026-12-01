@@ -34,6 +34,8 @@ RUN npm install -g pnpm@12.15.0
 
 # Copy only what is needed to run the app
 COPY --from=builder /app/.next ./.next
+# Server source maps of application code should not ship in a production image.
+RUN find .next -name '*.map' -delete
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/next.config.ts ./

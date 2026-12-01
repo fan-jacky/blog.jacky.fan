@@ -453,7 +453,8 @@ read at runtime via `process.env`. `.env` files are gitignored.
 
 Dockerfiles use `node:26-alpine` and `pnpm@12.15.0`. The CMS image patches a
 Payload UI `Form` redirect (client-side navigation inside Docker) before
-building. The web image builds with no CMS available.
+building. The CMS runner stage strips `*.map` files from `.next`, so production
+images ship no server source maps. The web image builds with no CMS available.
 
 ---
 
