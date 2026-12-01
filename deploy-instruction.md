@@ -140,10 +140,11 @@ docker compose pull
 docker compose up -d --no-build
 ```
 
-The GitHub repository is public, so both GHCR packages can be made public. Do
-this once in each package's settings on GitHub; the Pi can then pull anonymously.
-If the packages remain private, log in with a personal access token (PAT) that
-has the `read:packages` scope, passing the token on standard input:
+The GitHub repository is public, and both GHCR packages inherit public
+visibility — verified by pulling anonymously from rpi5-1, so no login is needed
+on the server. If a package is ever switched to private, log in with a personal
+access token (PAT) that has the `read:packages` scope, passing the token on
+standard input:
 
 ```bash
 docker login ghcr.io -u fan-jacky --password-stdin
