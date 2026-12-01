@@ -178,4 +178,5 @@ pnpm --dir web check    # Type checking (astro check)
 pnpm --dir web build    # Production build (no CMS needed)
 pnpm --dir web preview  # Serve the built output on :4100
 pnpm --dir web dev      # Dev server on :4100
+docker compose pull && docker compose up -d --no-build  # Deploy GHCR images selected by IMAGE_TAG (default latest)
 ```

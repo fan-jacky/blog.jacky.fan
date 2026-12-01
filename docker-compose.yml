@@ -23,6 +23,8 @@ services:
 
   # ── Payload CMS ───────────────────────────────────────────────────────────────
   cms:
+    # IMAGE_TAG in the root .env pins the tag (default latest); docker compose pull fetches it, while docker compose build still works locally.
+    image: ghcr.io/fan-jacky/blog.jacky.fan-cms:${IMAGE_TAG:-latest}
     build:
       context: ./cms
       dockerfile: Dockerfile
@@ -61,6 +63,8 @@ services:
 
   # ── Astro Blog ────────────────────────────────────────────────────────────────
   web:
+    # IMAGE_TAG in the root .env pins the tag (default latest); docker compose pull fetches it, while docker compose build still works locally.
+    image: ghcr.io/fan-jacky/blog.jacky.fan-web:${IMAGE_TAG:-latest}
     build:
       context: ./web
       dockerfile: Dockerfile

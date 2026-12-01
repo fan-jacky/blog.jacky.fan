@@ -1,0 +1,71 @@
+name: docker-publish
+
+on:
+  push:
+    branches: [dev, main]
+    paths-ignore: ["**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: web
+            context: ./web
+            # Newline-delimited on purpose: docker/build-push-action parses
+            # build-args one per line, so an empty value must stay its own line.
+            build_args: |
+              PUBLIC_PAYLOAD_URL=
+              PUBLIC_GTAG_ID=${{ vars.PUBLIC_GTAG_ID || 'G-20GL7JD831' }}
+          - name: cms
+            context: ./cms
+            build_args: |
+              PAYLOAD_SECRET=ci-build-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      # QEMU is required because the target is arm64 while the runner is amd64;
+      # switching runs-on to a native arm64 runner would remove the emulation cost.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        name: Generate image tags
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          tags="${IMAGE_PREFIX}-${NAME}:sha-${GITHUB_SHA:0:7}"
+          if [[ "${GITHUB_REF}" == "refs/heads/dev" ]]; then
+            tags="${tags},${IMAGE_PREFIX}-${NAME}:dev"
+          elif [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
+            tags="${tags},${IMAGE_PREFIX}-${NAME}:latest"
+          fi
+          echo "tags=${tags}" >> "${GITHUB_OUTPUT}"
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          platforms: linux/arm64
+          context: ${{ matrix.context }}
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

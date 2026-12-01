@@ -431,6 +431,7 @@ useLivePreview → POST /blog-api/payload-live-preview/<endpoint>
 | `HOST_PORT_PROXY` | Docker Compose | Host port published by the Caddy proxy (default `4100`; `4200` on rpi5-1) |
 | `HOST_PORT_CMS` | Docker Compose | Loopback-only (`127.0.0.1`) host port for direct CMS debugging, not the admin entry point (default `4101`; `4201` on rpi5-1) |
 | `HOST_PORT_MONGO` | Docker Compose | Loopback-only (`127.0.0.1`) host port for MongoDB debugging/backups (default and rpi5-1 value `27019`) |
+| `IMAGE_TAG` | Docker Compose | Prebuilt `web` and `cms` image tag (default `latest`; pin `sha-<7-char-commit>` in production) |
 
 Files:
 
@@ -446,8 +447,8 @@ read at runtime via `process.env`. `.env` files are gitignored.
 | Service | Image/build | Ports | Key config |
 |---------|-------------|-------|------------|
 | `mongodb` | `mongo:7` | `"127.0.0.1:${HOST_PORT_MONGO:-27019}:27017"` | volume `mongodb_data`, healthcheck |
-| `cms` | `./cms/Dockerfile` | `"127.0.0.1:${HOST_PORT_CMS:-4101}:4201"` | `DATABASE_URI=mongodb://mongodb:27017/blog-cms`, `SITE_INTERNAL_URL=http://web:4100` |
-| `web` | `./web/Dockerfile` | internal `4100` | `PAYLOAD_URL=http://cms:4201`, `PUBLIC_PAYLOAD_URL=""` |
+| `cms` | `ghcr.io/fan-jacky/blog.jacky.fan-cms:${IMAGE_TAG:-latest}` (build: `./cms/Dockerfile`) | `"127.0.0.1:${HOST_PORT_CMS:-4101}:4201"` | `DATABASE_URI=mongodb://mongodb:27017/blog-cms`, `SITE_INTERNAL_URL=http://web:4100` |
+| `web` | `ghcr.io/fan-jacky/blog.jacky.fan-web:${IMAGE_TAG:-latest}` (build: `./web/Dockerfile`) | internal `4100` | `PAYLOAD_URL=http://cms:4201`, `PUBLIC_PAYLOAD_URL=""` |
 | `proxy` | `caddy:2-alpine` | `"${HOST_PORT_PROXY:-4100}:80"` | mounts `Caddyfile` |
 
 Dockerfiles use `node:26-alpine` and `pnpm@12.15.0`. The CMS image patches a

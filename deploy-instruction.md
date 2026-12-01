@@ -63,6 +63,7 @@ Edit `.env` and fill in:
 | `HOST_PORT_PROXY` | Host port published by the Caddy proxy (default `4100`; production rpi5-1 uses `4200`) |
 | `HOST_PORT_CMS`   | Loopback-only (`127.0.0.1`) host port for direct CMS debugging, not the admin entry point (default `4101`; production uses `4201`) |
 | `HOST_PORT_MONGO` | Loopback-only (`127.0.0.1`) MongoDB debug/backup port, not network-reachable; backups use `docker exec` (default and production value `27019`) |
+| `IMAGE_TAG`      | Docker Compose tag for the prebuilt `web` and `cms` images (default `latest`; pin `sha-<commit>` in production; requires the GHCR setup in step 3) |
 
 These are **HOST ports only** and must not be named `PORT`, which is the
 in-container listen port. After changing them, run `docker compose up -d` to
@@ -97,6 +98,84 @@ openssl rand -base64 32
 ---
 
 ## 3. Build and start all services
+
+**Status:** The prebuilt-image path is now the **primary** deployment flow. Both
+required pieces are in the repository: `.github/workflows/docker-publish.yml`
+publishes the images, and the `image:` lines for `web` and `cms` in
+`docker-compose.yml` select them. The local build remains a working fallback.
+
+### Prebuilt images from GHCR (no build on the server)
+
+After the required workflow and Compose changes are in place, pull and start
+without building on the server:
+
+```bash
+docker compose pull && docker compose up -d --no-build
+```
+
+**Why use prebuilt images?** rpi5-1 is a Raspberry Pi 5 (ARM64) with 7.7 GB RAM
+and no swap. Building there takes 15-30 minutes and can run out of memory.
+Building in CI instead produces a reproducible artifact that can be deployed to
+the Pi without a local build and rolled back immediately by selecting an earlier
+image tag.
+
+The required workflow should run on pushes to `dev` and `main`, and support
+manual `workflow_dispatch` runs. It should publish both of these images:
+
+- `ghcr.io/fan-jacky/blog.jacky.fan-web`
+- `ghcr.io/fan-jacky/blog.jacky.fan-cms`
+
+Each image should be tagged `sha-<7-char commit>` for every build, `dev` when
+built from the `dev` branch, and `latest` when built from `main`. The Compose
+`image:` entries should use `${IMAGE_TAG:-latest}` so `IMAGE_TAG` in the root
+`.env` selects the tag for both images (default `latest`). In production, pin
+`IMAGE_TAG` to the desired `sha-<commit>` value so the running artifacts match a
+specific commit rather than a moving branch tag.
+
+To roll back, set `IMAGE_TAG` in the root `.env` back to the previous
+`sha-<commit>` value, then pull and recreate the services:
+
+```bash
+docker compose pull
+docker compose up -d --no-build
+```
+
+The GitHub repository is public, so both GHCR packages can be made public. Do
+this once in each package's settings on GitHub; the Pi can then pull anonymously.
+If the packages remain private, log in with a personal access token (PAT) that
+has the `read:packages` scope, passing the token on standard input:
+
+```bash
+docker login ghcr.io -u fan-jacky --password-stdin
+```
+
+As an offline or last-resort fallback, run this on a machine that already has
+both images at the selected `IMAGE_TAG`:
+
+```bash
+docker save ghcr.io/fan-jacky/blog.jacky.fan-web:"${IMAGE_TAG}" \
+  ghcr.io/fan-jacky/blog.jacky.fan-cms:"${IMAGE_TAG}" |
+  gzip | ssh rpi5-1 "gunzip | docker load"
+```
+
+Then, on rpi5-1, run this from the repository checkout:
+
+```bash
+docker compose up -d --no-build
+```
+
+The existing frontend build arguments are baked into the `web` image:
+`PUBLIC_PAYLOAD_URL` is empty and `PUBLIC_GTAG_ID` is `G-20GL7JD831`. Changing
+either value, including a Google Analytics change, requires building and
+deploying a new image, not just editing `.env`. The `cms` image also takes
+`PAYLOAD_SECRET` as a build argument for build-time configuration evaluation. CI
+must pass a non-secret placeholder, never the real secret, because build logs of
+a public repository are public. The runtime secret always comes from `cms/.env`.
+
+For reference, the measured local ARM64 images are 778 MB (`web`) and 1.82 GB
+(`cms`) as reported by `docker images`; registry download sizes will differ.
+
+### Local build (current path and fallback)
 
 ```bash
 docker compose up -d --build
@@ -184,6 +263,20 @@ When editing a post in Payload CMS:
 ---
 
 ## 7. Updating the deployment
+
+### Prebuilt-image update (requires the GHCR setup in step 3)
+
+For a deployment using prebuilt images, use this primary flow. `git pull` brings
+in Compose, environment-template and documentation changes; the Compose commands
+then pull and start the selected images without building them on the server:
+
+```bash
+git pull
+docker compose pull
+docker compose up -d --no-build
+```
+
+### Local-build alternative (current until the GHCR setup is added)
 
 Pull the latest code and rebuild:
 
