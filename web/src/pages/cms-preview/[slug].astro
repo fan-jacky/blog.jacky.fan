@@ -11,16 +11,16 @@ export const prerender = false
 Astro.cache.set(false)
 
 const { slug } = Astro.params
-const isPreviewRequest = isPayloadPreviewRequest(Astro.request)
+const isPreviewRequest = isPayloadPreviewRequest(Astro.request, slug ?? undefined)
 
 let post: PayloadPost | null = null
 
 if (slug) {
   try {
-    // Draft content is only served when the preview flag cookie is present,
+    // Draft content is only served when a signed preview grant is present,
     // mirroring /blog-api/payload-post/[slug] (the secret handshake happens in
-    // /blog-api/preview; the cookie itself is a non-sensitive flag).
-    post = await fetchPayloadPostBySlug(slug, { draft: isPreviewRequest })
+    // /blog-api/preview, which issues the slug-bound grant).
+    post = await fetchPayloadPostBySlug(slug, { draft: isPreviewRequest, request: Astro.request })
   } catch (error: unknown) {
     console.error('[cms-preview] Failed to fetch post from CMS:', error)
     post = null

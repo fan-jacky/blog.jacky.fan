@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { getPayloadConnection } from '@/lib/payload'
+import { forwardedAuthHeaders, getPayloadConnection, isPayloadPreviewRequest } from '@/lib/payload'
 
 export const prerender = false
 
@@ -13,14 +13,26 @@ function errorResponse(statusCode: number, statusMessage: string, data?: unknown
   )
 }
 
+// This proxy must never reach /api/users, /api/payload-preferences, or the
+// version endpoints — only `posts/<id>` and `globals/<slug>` may be forwarded.
+const ALLOWED_PATH = /^(?:posts\/[A-Za-z0-9_-]+|globals\/[A-Za-z0-9_]+)$/
+
 // POST proxy to the CMS, mirroring the Payload live-preview contract:
 // the request is forwarded as a POST carrying an
 // `X-Payload-HTTP-Method-Override: GET` header so the CMS treats it as a read.
 export const POST: APIRoute = async ({ params, request }) => {
+  if (!isPayloadPreviewRequest(request)) {
+    return errorResponse(401, 'Preview authorisation required')
+  }
+
   const path = params['path']
 
   if (!path) {
     return errorResponse(400, 'Missing Payload API path')
+  }
+
+  if (!ALLOWED_PATH.test(path)) {
+    return errorResponse(403, 'Path is not allowed')
   }
 
   const { payloadURL, headers } = getPayloadConnection()
@@ -43,6 +55,9 @@ export const POST: APIRoute = async ({ params, request }) => {
         'Content-Type': 'application/json',
         'X-Payload-HTTP-Method-Override': 'GET',
         ...(headers ?? {}),
+        // Draft reads need an authenticated identity: the API key when one is
+        // configured, otherwise the admin session from the preview iframe.
+        ...forwardedAuthHeaders(request),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

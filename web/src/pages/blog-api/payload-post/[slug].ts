@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { fetchPayloadPostBySlug, isPayloadPreviewRequest } from '@/lib/payload'
+import { PayloadRequestError, fetchPayloadPostBySlug, isPayloadPreviewRequest } from '@/lib/payload'
 
 export const prerender = false
 
@@ -21,11 +21,11 @@ export const GET: APIRoute = async ({ request, params }) => {
   }
 
   try {
-    // Draft content is only served when the preview flag cookie is present.
-    // The cookie itself is a non-sensitive flag; the secret handshake happens
-    // in /blog-api/preview.
-    const draft = isPayloadPreviewRequest(request)
-    const post = await fetchPayloadPostBySlug(slug, { draft })
+    // Draft content is only served when a signed preview grant is present.
+    // The grant is HMAC-signed and slug-bound; /blog-api/preview issues it
+    // after the secret handshake.
+    const draft = isPayloadPreviewRequest(request, slug)
+    const post = await fetchPayloadPostBySlug(slug, { draft, request })
 
     if (!post) {
       return jsonResponse(
@@ -36,6 +36,18 @@ export const GET: APIRoute = async ({ request, params }) => {
 
     return jsonResponse(post)
   } catch (error: unknown) {
+    // A valid grant without an admin session (or PAYLOAD_API_KEY) is a 403 from
+    // the CMS, not an internal error: drafts are never served anonymously.
+    if (error instanceof PayloadRequestError && (error.status === 401 || error.status === 403)) {
+      return jsonResponse(
+        {
+          statusCode: 403,
+          statusMessage: 'Draft preview requires an admin session or PAYLOAD_API_KEY',
+        },
+        403,
+      )
+    }
+
     const err = error as { statusCode?: number; statusMessage?: string; message?: string }
     if (err?.statusCode === 404) {
       return jsonResponse(

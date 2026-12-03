@@ -8,3 +8,6 @@ allowBuilds:
 # "this.bridge.setLastError is not a function". Pin the matching 1.x runtime.
 overrides:
   '@emnapi/runtime': 1.11.3
+  esbuild: '>=0.28.1'
+  'fast-xml-parser': '^5.12.1'
+  'postcss-selector-parser@6': '^6.1.5'

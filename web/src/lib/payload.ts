@@ -1,5 +1,6 @@
 import type { PayloadAbout, PayloadCollectionResponse, PayloadPost, PayloadPostSummary, PayloadSiteSettings } from '@/types/payload'
 import { estimateContentBlocksReadTime } from '@/lib/payloadPost'
+import { PREVIEW_AUTH_COOKIE, verifyPreviewToken } from '@/lib/previewToken'
 
 // Server-side env access: works inside on-demand pages and server endpoints.
 // Non-PUBLIC vars are read via process.env so the standalone Node runtime
@@ -34,6 +35,41 @@ export interface FetchPayloadPostsOptions {
     limit?: number
     onlyPublished?: boolean
     slug?: string
+    /** Incoming browser request, used to forward the admin session for drafts. */
+    request?: Request
+}
+
+/**
+ * Cookies the CMS needs to authenticate a draft read: the admin's session.
+ * Nothing else from the browser's cookie jar is forwarded.
+ */
+function forwardableCookies(request: Request): string | undefined {
+    const cookieHeader = request.headers.get('cookie') ?? ''
+    const pairs = cookieHeader.split(/;\s*/).filter((pair) => pair.startsWith('payload-token='))
+
+    return pairs.length > 0 ? pairs.join('; ') : undefined
+}
+
+/**
+ * Payload only accepts cookie auth when the request's origin is trusted, and
+ * with no `Origin` it falls back to `Sec-Fetch-Site`. Both have to travel with
+ * the forwarded cookie, or the CMS answers as an anonymous client.
+ */
+export function forwardedAuthHeaders(request: Request | undefined): Record<string, string> {
+    if (!request) {
+        return {}
+    }
+
+    const headers: Record<string, string> = {}
+    const cookie = forwardableCookies(request)
+    const origin = request.headers.get('origin')
+    const secFetchSite = request.headers.get('sec-fetch-site')
+
+    if (cookie) headers.cookie = cookie
+    if (origin) headers.origin = origin
+    if (secFetchSite) headers['sec-fetch-site'] = secFetchSite
+
+    return headers
 }
 
 function buildPostsQuery(options: FetchPayloadPostsOptions = {}) {
@@ -57,6 +93,17 @@ function buildPostsQuery(options: FetchPayloadPostsOptions = {}) {
     }
 
     return params
+}
+
+/** Carries the upstream status so endpoints can answer 403/404 instead of 500. */
+export class PayloadRequestError extends Error {
+    readonly status: number
+
+    constructor(status: number, message: string) {
+        super(message)
+        this.name = 'PayloadRequestError'
+        this.status = status
+    }
 }
 
 async function payloadFetch<T>(path: string, params: Record<string, string | number>, headers?: Record<string, string>): Promise<T> {
@@ -88,7 +135,10 @@ async function payloadFetch<T>(path: string, params: Record<string, string | num
     }
 
     if (!response.ok) {
-        throw new Error(`Payload request failed: ${response.status} ${response.statusText} for ${url.pathname}`)
+        throw new PayloadRequestError(
+            response.status,
+            `Payload request failed: ${response.status} ${response.statusText} for ${url.pathname}`,
+        )
     }
 
     return (await response.json()) as T
@@ -104,12 +154,18 @@ export async function fetchPayloadPosts(options: FetchPayloadPostsOptions = {}):
     const response = await payloadFetch<PayloadCollectionResponse<PayloadPost>>(
         '/api/posts',
         buildPostsQuery(options),
+        // Draft reads are authenticated: the CMS accepts PAYLOAD_API_KEY, or the
+        // admin's own session forwarded from the preview iframe.
+        options.draft ? forwardedAuthHeaders(options.request) : undefined,
     )
 
     return response.docs
 }
 
-export async function fetchPayloadPostBySlug(slug: string, options: { draft?: boolean } = {}): Promise<PayloadPost | null> {
+export async function fetchPayloadPostBySlug(
+    slug: string,
+    options: { draft?: boolean; request?: Request } = {},
+): Promise<PayloadPost | null> {
     const isPreview = options.draft ?? false
 
     const [post] = await fetchPayloadPosts({
@@ -117,6 +173,7 @@ export async function fetchPayloadPostBySlug(slug: string, options: { draft?: bo
         draft: isPreview,
         onlyPublished: !isPreview,
         slug,
+        request: isPreview ? options.request : undefined,
     })
 
     return post ?? null
@@ -146,10 +203,30 @@ export function toPayloadPostSummary(post: PayloadPost): PayloadPostSummary {
 }
 
 /**
- * Read the `payload-preview` flag cookie from a Request (server endpoints).
- * The cookie is a non-sensitive flag; the secret handshake happens in /blog-api/preview.
+ * A preview request must carry a signed, unexpired grant issued by
+ * `/blog-api/preview`. The old `payload-preview=1` flag was writable by any
+ * visitor, which let anyone request drafts with `?draft=true`.
+ *
+ * When `slug` is passed, the grant must have been issued for that same slug.
  */
-export function isPayloadPreviewRequest(request: Request): boolean {
+export function isPayloadPreviewRequest(request: Request, slug?: string): boolean {
+    const secret = serverEnv('PREVIEW_SECRET')
+
+    if (!secret) {
+        return false
+    }
+
     const cookieHeader = request.headers.get('cookie') ?? ''
-    return cookieHeader.split(/;\s*/).some((cookie) => cookie === 'payload-preview=1')
+    const token = cookieHeader
+        .split(/;\s*/)
+        .map((cookie) => cookie.split('='))
+        .find(([name]) => name === PREVIEW_AUTH_COOKIE)?.[1]
+
+    const grant = verifyPreviewToken(token ? decodeURIComponent(token) : undefined, secret)
+
+    if (!grant) {
+        return false
+    }
+
+    return slug ? grant.slug === slug : true
 }
