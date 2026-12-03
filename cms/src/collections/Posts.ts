@@ -4,6 +4,7 @@ import { CodeBlock } from '../blocks/CodeBlock'
 import { RichTextBlock } from '../blocks/RichTextBlock'
 import { TwoColumnImage } from '../blocks/TwoColumnImage'
 import { revalidatePostAfterChange, revalidatePostAfterDelete } from '../hooks/revalidateSite'
+import { createPreviewToken } from '../lib/previewToken'
 
 function isLegacySlateContent(value: unknown): value is Array<Record<string, unknown>> {
   return Array.isArray(value) && value.some((item) => {
@@ -32,6 +33,23 @@ function canManagePosts({ req }: { req: { user?: unknown } }) {
   return Boolean(req.user)
 }
 
+/**
+ * `?draft=true` reads the versions collection (latest, unpublished content).
+ * Anonymous clients must never be able to request that view, so the read
+ * access denies the whole query instead of trying to filter versions — the
+ * site's own draft preview authenticates with PAYLOAD_API_KEY and keeps full
+ * access. The `status` filter otherwise mirrors the public site.
+ */
+function isAnonymousDraftRequest(req: { user?: unknown; query?: Record<string, unknown> }): boolean {
+  if (req.user) {
+    return false
+  }
+
+  const draft = req.query?.draft
+
+  return draft === true || draft === 1 || draft === 'true' || draft === '1'
+}
+
 const Posts: CollectionConfig = {
   slug: 'posts',
   admin: {
@@ -52,7 +70,7 @@ const Posts: CollectionConfig = {
         }
 
         const previewURL = new URL('/blog-api/preview', siteURL)
-        previewURL.searchParams.set('secret', previewSecret)
+        previewURL.searchParams.set('token', createPreviewToken(data.slug, previewSecret))
         previewURL.searchParams.set('slug', data.slug)
 
         return previewURL.toString()
@@ -73,7 +91,16 @@ const Posts: CollectionConfig = {
   access: {
     admin: canManagePosts,
     create: canManagePosts,
-    read: () => true,
+    // Only a published post is public. Draft reads (`?draft=true`) are reserved
+    // for authenticated clients, which is what the site's preview uses via
+    // PAYLOAD_API_KEY; anonymous draft queries are denied outright.
+    read: ({ req }) => {
+      if (isAnonymousDraftRequest(req)) {
+        return false
+      }
+
+      return req.user ? true : { status: { equals: 'published' } }
+    },
     update: canManagePosts,
     delete: canManagePosts,
   },

@@ -12,9 +12,11 @@ import type {
  * calls `POST /blog-api/revalidate` on the blog whenever a post, media item or
  * global is saved or deleted, so visitors see the new content immediately.
  *
- * Auth uses REVALIDATE_SECRET (falls back to PREVIEW_SECRET). The request goes
- * to SITE_INTERNAL_URL when set, because PAYLOAD_PUBLIC_SITE_URL is the public
- * origin, which may not be reachable from inside the CMS container.
+ * Auth uses REVALIDATE_SECRET (falls back to PREVIEW_SECRET), sent in the
+ * `x-revalidate-secret` header so the secret never appears in access logs or
+ * URLs. The request goes to SITE_INTERNAL_URL when set, because
+ * PAYLOAD_PUBLIC_SITE_URL is the public origin, which may not be reachable from
+ * inside the CMS container.
  */
 
 const TAG_POSTS = 'posts'
@@ -46,12 +48,15 @@ export async function revalidateTags(tags: string[], logger: Logger): Promise<vo
     return
   }
 
-  const url = `${siteBaseUrl()}/blog-api/revalidate?secret=${encodeURIComponent(secret)}`
+  const url = `${siteBaseUrl()}/blog-api/revalidate`
 
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-revalidate-secret': secret,
+      },
       body: JSON.stringify({ tags }),
       signal: AbortSignal.timeout(10_000),
     })
