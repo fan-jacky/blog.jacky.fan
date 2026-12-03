@@ -44,40 +44,6 @@ pnpm preview
 
 ```
 
-## Blog Post Template
-
-For a new blog post, create a new markdown file in the `content/posts` directory. The file name should be the slug of the post. For example, `hello-world.md` will have the slug `hello-world`.
-
-Following by [Nuxt Content's doc](https://content.nuxtjs.org/api/composables/use-content-head), the markdown file should have the following frontmatter:
-
-```markdown
----
-title: 'My Page Title'
-description: 'What a lovely page.'
-image:
-  src: '/assets/image.jpg'
-  alt: 'An image showcasing My Page.'
-  width: 400
-  height: 300
-head:
-  meta:
-    - name: 'keywords'
-      content: 'nuxt, vue, content'
-    - name: 'robots'
-      content: 'index, follow'
-    - name: 'author'
-      content: 'NuxtLabs'
-    - name: 'copyright'
-      content: '© 2022 NuxtLabs'
----
-
-## Sub-title 1
-
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec euismod, nisl eu aliquam ultricies, massa nunc aliquet nisi, vitae luctus nunc nunc eu nisi. Donec euismod, nisl eu aliquam ultricies, massa nunc aliquet nisi, vitae luctus nunc nunc eu nisi.
-
-## Sub-title 2
-...
-```
 
 ## Learn More
 This project uses the following tech:
@@ -89,21 +55,3 @@ This project uses the following tech:
 - [Utterances](https://utteranc.es/)
 - [Google Analytics](https://analytics.google.com/analytics/web/)
 - [Cloudflare Pages](https://pages.cloudflare.com/)
-
-## Backup
-
-Automated daily backups run on `rpi5-1` at 3am HKT via cron, covering both MongoDB data and uploaded media for both jacky.fan and blog.jacky.fan.
-
-**What's backed up:**
-- MongoDB dump (all collections, gzipped archive)
-- CMS upload files
-
-**Where:**
-- NAS at `192.168.0.220:/srv/dev-disk-by-uuid-.../cloud-1/site-backup/blog.jacky.fan/`
-- Google Drive at `site-backups/blog.jacky.fan/`
-
-**Format:** `blog.jacky.fan-2026-07-05-Sun-220220.zip` — readable timestamp with day-of-week, containing `mongo/dump.archive` and `uploads/...`
-
-**Retention:** 7 daily + weekly (Sunday) + monthly (1st). Older non-Sunday/non-1st backups are pruned automatically.
-
-**Script:** `/home/redfrogss/backup-sites.sh` on rpi5-1. Run manually with `bash /home/redfrogss/backup-sites.sh`.
