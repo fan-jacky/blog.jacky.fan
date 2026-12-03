@@ -14,6 +14,28 @@
 :80 {
 	encode zstd gzip
 
+	# Media is served from this origin. Any SVG already in the uploads volume is
+	# sandboxed so opening it directly cannot run script against the blog/admin.
+	@uploadedSvg path /api/media/file/*.svg
+	@notUploadedSvg not path /api/media/file/*.svg
+
+	# Baseline security headers for the whole origin.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+	}
+
+	# The CSP has no script-src/style-src: Astro islands and the Payload admin emit
+	# inline scripts, so a strict policy needs nonces and would break /admin.
+	# Everything that can be locked down without that is. SVG responses get the
+	# sandbox policy instead (mutually exclusive matchers, so order is irrelevant).
+	header @notUploadedSvg Content-Security-Policy "base-uri 'self'; object-src 'none'; form-action 'self'"
+	header @uploadedSvg Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+
 	handle /admin* {
 		reverse_proxy cms:4201
 	}
@@ -24,6 +46,10 @@
 	}
 
 	handle /api/* {
+		request_body {
+			max_size 12MB
+		}
+
 		reverse_proxy cms:4201
 	}
 
