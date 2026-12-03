@@ -80,6 +80,7 @@ New frontend endpoints **must** go under `web/src/pages/blog-api/`.
 │       ├── blocks/            # content block schemas
 │       ├── fields/CKEditor/   # custom CKEditor 5 field
 │       ├── hooks/             # cache revalidation hooks
+│       ├── lib/previewToken.ts # signed preview-token helpers
 │       ├── editor/slate/      # custom Slate code-block element (unused, see §12)
 │       └── app/               # Payload admin/API + /preview handshake
 └── web/                       # Astro 7 frontend
@@ -88,7 +89,7 @@ New frontend endpoints **must** go under `web/src/pages/blog-api/`.
         ├── components/        # server-rendered Astro components
         ├── islands/preview/   # Vue live-preview island
         ├── layouts/Base.astro # document shell, theme, fonts, smooth scroll
-        ├── lib/               # CMS client, cache tags, content helpers
+        ├── lib/               # CMS client, cache tags, content helpers, preview tokens
         ├── types/             # CMS + Slate types
         └── styles/            # SCSS partials + design tokens
 ```
@@ -119,8 +120,14 @@ only orchestrates (`dev` runs `scripts/dev.sh`, `serve` runs Docker Compose).
 Behavior:
 
 - Drafts use Payload versions with **autosave** enabled.
-- Access: public read; create/update/delete/admin require an authenticated user
-  (no role check — any CMS user can manage posts).
+- Access: published posts are public; drafts require an authenticated user.
+  Anonymous reads are filtered to `status: 'published'`, and an anonymous
+  `?draft=true` query (which reads the versions collection) is denied outright —
+  `read` returns `false` for it. Draft reads therefore need an authenticated
+  identity: `PAYLOAD_API_KEY` when configured, otherwise the admin's
+  `payload-token` session forwarded by the web server (see §8).
+  create/update/delete/admin require an authenticated user (no role check — any
+  CMS user can manage posts).
 - `afterChange` / `afterDelete` purge the blog cache (§7).
 - `content` runs `normalizeContentBlocks` on `afterRead` and `beforeValidate`:
   a legacy Slate array (nodes with `children`/`text`/`type` but no `blockType`)
@@ -130,7 +137,9 @@ Behavior:
 
 - Upload collection, `folders: true`, files in `cms/uploads`
   (`cms_uploads` volume in Docker).
-- Allowed MIME: `image/*`, `video/webm`.
+- Allowed MIME: raster only — `image/png`, `image/jpeg`, `image/webp`,
+  `image/avif`, `image/gif`, `video/webm`. SVG (and other active content) is
+  refused because media is served from the site origin.
 - Generated sizes: `thumbnail` 400×300, `card` 768×576 (center crop).
 - `alt` text field.
 - Public read; authenticated writes.
@@ -184,11 +193,15 @@ when the CMS returns no links.
   relationship, textAlign, ul, upload.
 - Admin title suffix: `— Blog CMS`.
 - Upload limit: 10 MB.
-- CORS origins come from `PAYLOAD_PUBLIC_SITE_URL`, `PAYLOAD_PUBLIC_SITE_URLS`,
-  and `PAYLOAD_PUBLIC_SERVER_URL` (comma-separated, deduplicated). If none are
-  set, it falls back to `localhost:3000` / `localhost:3001`.
-- `csrf: []` — CSRF protection relies on Next.js Server Actions origin checks
-  (`cms/next.config.ts`), not Payload's list.
+- CORS and CSRF origins come from `PAYLOAD_PUBLIC_SITE_URL`,
+  `PAYLOAD_PUBLIC_SITE_URLS`, and `PAYLOAD_PUBLIC_SERVER_URL` (comma-separated,
+  deduplicated), plus `http://localhost:4100` / `http://localhost:4101` in
+  development.
+- `csrf` uses the same trusted-origin list as `cors` (no longer empty), so
+  Payload's cookie-auth origin check is enforced against third-party pages.
+- GraphQL is **disabled** (`graphQL.disable`): the site is REST-only, and the
+  GraphQL surface would expose an unauthenticated `draft` argument that bypasses
+  the REST draft guard (`POST /api/graphql` returns 404).
 - Next.js `serverActions.allowedOrigins` always includes `localhost:4100`,
   `127.0.0.1:4100`, `[::1]:4100`, plus `CMS_ALLOWED_ORIGINS`,
   `PAYLOAD_PUBLIC_SITE_URL`, and `PAYLOAD_PUBLIC_SITE_URLS`. A new public
@@ -319,14 +332,14 @@ All endpoints set `prerender = false` and live under `web/src/pages/blog-api/`.
 
 | Endpoint | Method | Auth | Behavior |
 |----------|--------|------|----------|
-| `/blog-api/preview?secret=&slug=` | GET | `PREVIEW_SECRET` | Sets `payload-preview=1` (1 h, `sameSite=strict`, httpOnly off) and redirects to `/cms-preview/<slug>`; 401/400 on bad input |
+| `/blog-api/preview?token=&slug=` (or legacy `?secret=`) | GET | `PREVIEW_SECRET` | Verifies the signed grant (or legacy `secret`), validates the slug, sets the `payload-preview` flag + httpOnly signed `payload-preview-auth` grant, redirects to `/cms-preview/<slug>`; 401/400 on bad input |
 | `/blog-api/disable-preview` | GET | none | Deletes the preview cookie, redirects to `/` |
-| `/blog-api/revalidate?secret=` | GET/POST | `REVALIDATE_SECRET` or `PREVIEW_SECRET` | Invalidates cache tags. POST body `{ "tags": [...] }`; `?tag=` repeatable; no tags = all. 401 on bad secret |
+| `/blog-api/revalidate` | GET/POST | `REVALIDATE_SECRET` or `PREVIEW_SECRET` (via `x-revalidate-secret` header or `?secret=`) | Invalidates cache tags. POST body `{ "tags": [...] }`; `?tag=` repeatable; no tags = all; tag list capped at 20. 401 on bad secret |
 | `/blog-api/payload-posts?limit=` | GET | none | Published post summaries (`depth 1`) |
-| `/blog-api/payload-post/<slug>` | GET | preview cookie for drafts | Full post; 404 when absent |
+| `/blog-api/payload-post/<slug>` | GET | signed preview grant for drafts | Full post; 404 when absent; 403 when the grant is valid but the CMS has no authenticated identity (no admin session, no `PAYLOAD_API_KEY`) |
 | `/blog-api/payload-about` | GET | none | About global |
 | `/blog-api/payload-site-settings` | GET | none | Site settings global |
-| `/blog-api/payload-live-preview/<path>` | POST | none (internal proxy) | Forwards to CMS `/api/<path>` as a GET, returns upstream status/body |
+| `/blog-api/payload-live-preview/<path>` | POST | signed preview grant | Requires a signed preview grant; only forwards `posts/<id>` and `globals/<slug>` to the CMS as a GET (otherwise 403). Returns upstream status/body |
 
 `/blog-api/revalidate` responds with `{ revalidated: false, reason: 'cache-disabled', tags }`
 when the cache provider is disabled (e.g. development).
@@ -355,10 +368,10 @@ immediately; these values are only a safety net. Responses expose
 ### 7.2 Purge flow
 
 1. CMS hook runs after a post/media/global change.
-2. `revalidateTags(tags, logger)` POSTs
-   `SITE_INTERNAL_URL/blog-api/revalidate?secret=…` with `{ tags }`
-   (10 s timeout). `SITE_INTERNAL_URL` defaults to
-   `PAYLOAD_PUBLIC_SITE_URL` and then `http://localhost:4100`.
+2. `revalidateTags(tags, logger)` POSTs `SITE_INTERNAL_URL/blog-api/revalidate`
+   with `{ tags }` and the secret in the `x-revalidate-secret` header (10 s
+   timeout). `SITE_INTERNAL_URL` defaults to `PAYLOAD_PUBLIC_SITE_URL` and then
+   `http://localhost:4100`.
 3. The Astro endpoint validates the secret and calls
    `context.cache.invalidate({ tags })`.
 4. The next request re-renders from the CMS.
@@ -383,26 +396,35 @@ Two entry points, same handshake:
 
 ```
 Payload admin
-  ├── livePreview.url  → /blog-api/preview?secret&slug  (embedded iframe)
+  ├── livePreview.url  → /blog-api/preview?token&slug  (embedded iframe)
   └── Preview button   → /preview/<slug> (CMS Next route) → same handshake
         │
         ▼
 /blog-api/preview
-  validates PREVIEW_SECRET, sets payload-preview=1 cookie, 302 → /cms-preview/<slug>
+  verifies token (or legacy secret), validates slug, sets cookies, 302 → /cms-preview/<slug>
         │
         ▼
 /cms-preview/<slug>  (never cached)
-  cookie present → fetch post with draft: true
+  signed grant present → fetch post with draft: true
   renders Vue PreviewIsland (client:only)
         │
         ▼
 useLivePreview → POST /blog-api/payload-live-preview/<endpoint>
-              → CMS /api/<endpoint> (GET override)
+              → CMS /api/<endpoint> (GET override, allow-listed)
 ```
 
-- The cookie is a non-sensitive flag (`payload-preview=1`); the actual secret is
-  validated once by `/blog-api/preview`.
-- Draft reads require `PAYLOAD_API_KEY`; without it the CMS refuses draft access.
+- The CMS mints a signed grant `token = v1.<exp>.<slug>.<hmac>` (HMAC-SHA256,
+  `exp` = unix seconds). `/blog-api/preview` verifies it (or accepts a legacy
+  `secret` and mints a fresh grant), validates the slug, and sets two cookies:
+  the non-sensitive `payload-preview` flag (httpOnly off, for the PreviewBar)
+  and the httpOnly signed `payload-preview-auth` grant.
+- Drafts are only returned when the signed grant is valid; `?draft=true` without
+  it is rejected by collection access (HTTP 403).
+- Draft reads are authenticated. `PAYLOAD_API_KEY` is used when set; otherwise
+  the web server forwards the admin's own `payload-token` cookie plus the
+  `Origin`/`Sec-Fetch-Site` headers the CMS's cookie-auth origin check needs
+  (only `payload-token` is forwarded, nothing else from the jar). Without either
+  identity the CMS answers 403 and `/blog-api/payload-post/<slug>` returns 403.
 - `/cms-preview/*` is `noindex,nofollow`.
 - `PREVIEW_SECRET` must be identical in `web/.env` and `cms/.env`.
 
@@ -420,7 +442,7 @@ useLivePreview → POST /blog-api/payload-live-preview/<endpoint>
 | `PREVIEW_SECRET` | web + cms | Authenticates preview handshake |
 | `REVALIDATE_SECRET` | web + cms | Authenticates cache purge; falls back to `PREVIEW_SECRET` |
 | `PUBLIC_GTAG_ID` | web (build) | Optional Google Analytics |
-| `PAYLOAD_SECRET` | cms | JWT signing secret |
+| `PAYLOAD_SECRET` | cms | JWT signing secret; must be ≥32 chars or the CMS refuses to boot |
 | `DATABASE_URI` | cms | MongoDB URI |
 | `PAYLOAD_PUBLIC_SERVER_URL` | cms | Public CMS origin |
 | `PAYLOAD_PUBLIC_SITE_URL` | cms | Public blog origin; also builds preview URLs and CORS |
@@ -512,6 +534,20 @@ pnpm --dir cms generate:types
   page re-fetches from the CMS.
 - **Node versions differ in intent.** Root `engines` says `>=22`, Docker images
   use `node:26-alpine`. Keep Docker and local Node reasonably aligned.
+- **Drafts require an authenticated read.** `posts.read` returns only
+  `status: 'published'` to anonymous clients and denies anonymous `?draft=true`
+  queries outright; unpublished drafts are never served to visitors. Draft
+  preview authenticates as the admin (forwarded session) or with
+  `PAYLOAD_API_KEY`.
+- **GraphQL is off.** `POST /api/graphql` is 404 so there is no second query
+  surface with its own `draft` argument.
+- **Preview grant is HMAC-signed and slug-bound.** `/blog-api/preview` mints a
+  `v1.<exp>.<slug>.<hmac>` token; drafts are served only when it verifies.
+- **Uploaded media is raster-only (no SVG).** Active content like SVG is refused
+  because media is served from the site origin.
+- **The CMS proxy only forwards an allow-listed path.** The live-preview proxy
+  only forwards `posts/<id>` and `globals/<slug>`, never `/api/users` or
+  `/api/payload-preferences`.
 
 Known dead/stale areas (do not treat as behavior):
 
