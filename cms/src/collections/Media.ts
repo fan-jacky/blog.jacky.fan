@@ -11,7 +11,17 @@ const Media: CollectionConfig = {
   folders: true,
   upload: {
     staticDir: path.resolve(dirname, '../../uploads'),
-    mimeTypes: ['image/*', 'video/webm'],
+    // Explicit raster allow-list: SVG (and other active content) is refused
+    // because media is served from the site origin and an SVG can run script
+    // when opened directly. Keep video/webm for post videos.
+    mimeTypes: [
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+      'image/avif',
+      'image/gif',
+      'video/webm',
+    ],
     imageSizes: [
       {
         name: 'thumbnail',

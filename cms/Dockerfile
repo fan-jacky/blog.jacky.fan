@@ -3,9 +3,10 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 
-# Build-time secret (passed via --build-arg or docker compose build args)
-ARG PAYLOAD_SECRET
-ENV PAYLOAD_SECRET=${PAYLOAD_SECRET}
+# Build-time placeholder only. `next build` evaluates payload.config.ts, which
+# requires a secret; a real secret passed as a build arg would be recorded in
+# the image history. The runtime secret is injected from cms/.env by Compose.
+ENV PAYLOAD_SECRET=build-time-placeholder-not-a-real-secret-0001
 
 RUN npm install -g pnpm@12.15.0
 

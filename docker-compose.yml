@@ -3,6 +3,8 @@ services:
   mongodb:
     image: mongo:7
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       MONGO_INITDB_DATABASE: blog-cms
     volumes:
@@ -28,9 +30,9 @@ services:
     build:
       context: ./cms
       dockerfile: Dockerfile
-      args:
-        PAYLOAD_SECRET: ${PAYLOAD_SECRET:-change-me}
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       mongodb:
         condition: service_healthy
@@ -73,6 +75,8 @@ services:
         PUBLIC_PAYLOAD_URL: ${PUBLIC_PAYLOAD_URL:-}
         PUBLIC_GTAG_ID: ${PUBLIC_GTAG_ID:-}
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - cms
     env_file:
@@ -93,6 +97,8 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - web
       - cms

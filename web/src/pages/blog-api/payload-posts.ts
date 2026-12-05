@@ -13,11 +13,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 export const GET: APIRoute = async ({ request }) => {
   try {
     const limitParam = new URL(request.url).searchParams.get('limit')
-    const limit = typeof limitParam === 'string' ? Number.parseInt(limitParam, 10) : undefined
+    const requestedLimit = typeof limitParam === 'string' ? Number.parseInt(limitParam, 10) : Number.NaN
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), 50)
+      : undefined
 
     const posts = await fetchPayloadPosts({
       depth: 1,
-      limit: Number.isFinite(limit) ? limit : undefined,
+      limit,
     })
 
     return jsonResponse(posts.map(toPayloadPostSummary))

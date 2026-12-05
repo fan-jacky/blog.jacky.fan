@@ -168,10 +168,12 @@ docker compose up -d --no-build
 The existing frontend build arguments are baked into the `web` image:
 `PUBLIC_PAYLOAD_URL` is empty and `PUBLIC_GTAG_ID` is `G-20GL7JD831`. Changing
 either value, including a Google Analytics change, requires building and
-deploying a new image, not just editing `.env`. The `cms` image also takes
-`PAYLOAD_SECRET` as a build argument for build-time configuration evaluation. CI
-must pass a non-secret placeholder, never the real secret, because build logs of
-a public repository are public. The runtime secret always comes from `cms/.env`.
+deploying a new image, not just editing `.env`. The `cms` image bakes a fixed,
+non-secret `PAYLOAD_SECRET` placeholder (not a build argument), because
+`next build` needs a secret to evaluate `payload.config.ts` but a real secret
+passed as a build argument would be recorded in the image history. The real
+secret is only ever injected at runtime from `cms/.env`, and it must be ≥32
+characters or the container exits at boot.
 
 For reference, the measured local ARM64 images are 778 MB (`web`) and 1.82 GB
 (`cms`) as reported by `docker images`; registry download sizes will differ.
@@ -302,7 +304,8 @@ Only changed services are rebuilt. MongoDB data is persisted in the `mongodb_dat
 **Publishing is automatic — nothing to restart.** The Astro frontend renders
 pages on demand and caches them by tag. When a post is published/edited/deleted,
 Payload hooks (`cms/src/hooks/revalidateSite.ts`) call
-`POST /blog-api/revalidate` on the blog, which purges the affected tags
+`POST /blog-api/revalidate` on the blog — the secret travels in the
+`x-revalidate-secret` header, never the URL — which purges the affected tags
 (`posts`, `post:<slug>`, `site-settings`, `about`, `media`). The next visitor
 request re-renders that page from the live CMS. Draft autosaves are ignored, so
 typing in the editor does not invalidate the cache.
@@ -383,6 +386,10 @@ blog and the CMS admin share **one origin**:
 
 - `/admin`, `/_next/*`, `/api/*` and `/preview/*` → the CMS (`cms:4201`)
 - everything else → the Astro blog (`web:4100`)
+
+Security headers are terminated by Caddy in the `Caddyfile`: HSTS, `nosniff`,
+frame and `Referrer-Policy`, `Permissions-Policy`, a baseline CSP, SVG
+sandboxing, and the `/api/*` request-body cap all live there, not in the apps.
 
 Container ports are fixed, while host ports are configured in the root `.env`:
 `HOST_PORT_PROXY` (default `4100`), `HOST_PORT_CMS` (default `4101`) and

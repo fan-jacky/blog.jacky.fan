@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro'
+import { timingSafeEqualString } from '@/lib/previewToken'
 
 export const prerender = false
 
@@ -42,6 +43,7 @@ function normalizeTags(values: unknown[]): string[] {
   return Array.from(
     new Set(
       values
+        .slice(0, 20)
         .filter((value): value is string => typeof value === 'string')
         .map((value) => value.trim())
         .filter((value) => value.length > 0 && value.length <= 128),
@@ -53,7 +55,7 @@ async function handle(context: Parameters<APIRoute>[0]): Promise<Response> {
   const secret = context.url.searchParams.get('secret') ?? context.request.headers.get('x-revalidate-secret') ?? ''
   const expected = expectedSecret()
 
-  if (!expected || secret !== expected) {
+  if (!expected || !timingSafeEqualString(secret, expected)) {
     return json({ statusCode: 401, statusMessage: 'Invalid revalidation secret' }, 401)
   }
 
