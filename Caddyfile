@@ -14,10 +14,10 @@
 :80 {
 	encode zstd gzip
 
-	# Media is served from this origin. Any SVG already in the uploads volume is
-	# sandboxed so opening it directly cannot run script against the blog/admin.
-	@uploadedSvg path /api/media/file/*.svg
-	@notUploadedSvg not path /api/media/file/*.svg
+	# Media is served from this origin. Uploaded SVGs are sandboxed so opening
+	# one directly cannot run script against the blog or admin.
+	@uploadedSvg path_regexp (?i)^/api/media/file/.*\.svg$
+	@notUploadedSvg not path_regexp (?i)^/api/media/file/.*\.svg$
 
 	# Baseline security headers for the whole origin.
 	header {
@@ -31,10 +31,11 @@
 
 	# The CSP has no script-src/style-src: Astro islands and the Payload admin emit
 	# inline scripts, so a strict policy needs nonces and would break /admin.
-	# Everything that can be locked down without that is. SVG responses get the
-	# sandbox policy instead (mutually exclusive matchers, so order is irrelevant).
-	header @notUploadedSvg Content-Security-Policy "base-uri 'self'; object-src 'none'; form-action 'self'"
-	header @uploadedSvg Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+	# Everything that can be locked down without that is. Use `?` so any upstream
+	# CSP (e.g. Payload's sandbox/XML CSP for SVG uploads stored without a `.svg`
+	# extension) is preserved, while `.svg` paths always force the sandbox policy.
+	header @notUploadedSvg ?Content-Security-Policy "base-uri 'self'; object-src 'none'; form-action 'self'"
+	header @uploadedSvg >Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'"
 
 	handle /admin* {
 		reverse_proxy cms:4201

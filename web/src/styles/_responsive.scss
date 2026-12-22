@@ -137,6 +137,15 @@
   .site-section--article {
     padding: 6rem 0 3rem;
   }
+
+  .article-prose table {
+    font-size: 0.875rem;
+  }
+
+  .article-prose th,
+  .article-prose td {
+    padding: 0.65rem 0.75rem;
+  }
 }
 
 @media (max-width: 480px) {

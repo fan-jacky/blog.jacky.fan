@@ -137,9 +137,12 @@ Behavior:
 
 - Upload collection, `folders: true`, files in `cms/uploads`
   (`cms_uploads` volume in Docker).
-- Allowed MIME: raster only — `image/png`, `image/jpeg`, `image/webp`,
-  `image/avif`, `image/gif`, `video/webm`. SVG (and other active content) is
-  refused because media is served from the site origin.
+- Allowed MIME: `image/png`, `image/jpeg`, `image/webp`, `image/avif`,
+  `image/gif`, `image/svg+xml`, `video/webm`. Payload validates uploaded SVG
+  XML to reject active content on upload, and both `modifyResponseHeaders` in
+  `cms/src/collections/Media.ts` and `Caddyfile` serve SVG responses with
+  `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'`
+  and `X-Content-Type-Options: nosniff`.
 - Generated sizes: `thumbnail` 400×300, `card` 768×576 (center crop).
 - `alt` text field.
 - Public read; authenticated writes.
@@ -166,8 +169,10 @@ Behavior:
 Notes:
 
 - `ckRichText` stores **HTML**, not Slate. It is sanitized at render time with
-  DOMPurify using the allow-list in `ContentBlocksRenderer.astro`. Any new
-  allowed tag/attribute must be added there.
+  DOMPurify via the shared `web/src/lib/ckHtml.ts` helper (used by both
+  `ContentBlocksRenderer.astro` and the Vue preview renderer), which also wraps
+  tables in a keyboard-focusable `.article-prose__table-scroll` region after
+  sanitization. Any new allowed tag/attribute must be added there.
 - `codeBlock` uses `highlight.js/lib/common`; unknown/empty languages fall back
   to auto-detection. Line numbers are enabled unless the field is explicitly
   `false`.
@@ -473,10 +478,15 @@ read at runtime via `process.env`. `.env` files are gitignored.
 | `web` | `ghcr.io/fan-jacky/blog.jacky.fan-web:${IMAGE_TAG:-latest}` (build: `./web/Dockerfile`) | internal `4100` | `PAYLOAD_URL=http://cms:4201`, `PUBLIC_PAYLOAD_URL=""` |
 | `proxy` | `caddy:2-alpine` | `"${HOST_PORT_PROXY:-4100}:80"` | mounts `Caddyfile` |
 
-Dockerfiles use `node:26-alpine` and `pnpm@12.15.0`. The CMS image patches a
-Payload UI `Form` redirect (client-side navigation inside Docker) before
-building. The CMS runner stage strips `*.map` files from `.next`, so production
-images ship no server source maps. The web image builds with no CMS available.
+Dockerfiles build on `node:26-alpine` with `pnpm@12.15.0`, prune
+`devDependencies` before copying into the runner stage, upgrade Alpine packages
+(`apk upgrade --no-cache`), remove bundled `npm`/`npx`/`yarn`/`corepack` from
+the runner stages, run as non-root `USER node`, and define `HEALTHCHECK`
+commands. The CMS image patches a Payload UI `Form` redirect (client-side
+navigation inside Docker) before building, passes the build-time
+`PAYLOAD_SECRET` placeholder inline instead of via `ARG`/`ENV`, and strips
+`*.map` files from `.next` so production images ship no server source maps. The
+web image builds with no CMS available.
 
 ---
 
@@ -532,8 +542,10 @@ pnpm --dir cms generate:types
   changes; do not hand-edit.
 - **Cache is per process.** Restarting `web` empties it; the first request per
   page re-fetches from the CMS.
-- **Node versions differ in intent.** Root `engines` says `>=22`, Docker images
-  use `node:26-alpine`. Keep Docker and local Node reasonably aligned.
+- **Node versions differ in intent.** Package `engines` track the active
+  dependency ranges (`^22.23.5 || ^24.22.3 || >=26.13.1` at root/`cms`,
+  `^22.23.4 || ^24.15.0 || >=26.0.0` in `web`), while Docker images use
+  `node:26-alpine`. Keep Docker and local Node reasonably aligned.
 - **Drafts require an authenticated read.** `posts.read` returns only
   `status: 'published'` to anonymous clients and denies anonymous `?draft=true`
   queries outright; unpublished drafts are never served to visitors. Draft
@@ -543,8 +555,13 @@ pnpm --dir cms generate:types
   surface with its own `draft` argument.
 - **Preview grant is HMAC-signed and slug-bound.** `/blog-api/preview` mints a
   `v1.<exp>.<slug>.<hmac>` token; drafts are served only when it verifies.
-- **Uploaded media is raster-only (no SVG).** Active content like SVG is refused
-  because media is served from the site origin.
+- **Uploaded SVGs are validated and served sandboxed.** `media` accepts
+  `image/svg+xml` alongside raster images and `video/webm`; Payload rejects
+  active SVG content on upload, and `modifyResponseHeaders` plus `Caddyfile`
+  serve SVG files with
+  `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'`
+  and `X-Content-Type-Options: nosniff` so direct navigation on the site origin
+  cannot execute script.
 - **The CMS proxy only forwards an allow-listed path.** The live-preview proxy
   only forwards `posts/<id>` and `globals/<slug>`, never `/api/users` or
   `/api/payload-preferences`.

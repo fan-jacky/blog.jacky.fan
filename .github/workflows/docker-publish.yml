@@ -33,8 +33,7 @@ jobs:
               PUBLIC_GTAG_ID=${{ vars.PUBLIC_GTAG_ID || 'G-20GL7JD831' }}
           - name: cms
             context: ./cms
-            build_args: |
-              PAYLOAD_SECRET=ci-build-placeholder
+            build_args: ""
     steps:
       - uses: actions/checkout@v4
       # QEMU is required because the target is arm64 while the runner is amd64;
