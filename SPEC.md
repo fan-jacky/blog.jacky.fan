@@ -137,9 +137,12 @@ Behavior:
 
 - Upload collection, `folders: true`, files in `cms/uploads`
   (`cms_uploads` volume in Docker).
-- Allowed MIME: raster only — `image/png`, `image/jpeg`, `image/webp`,
-  `image/avif`, `image/gif`, `video/webm`. SVG (and other active content) is
-  refused because media is served from the site origin.
+- Allowed MIME: `image/png`, `image/jpeg`, `image/webp`, `image/avif`,
+  `image/gif`, `image/svg+xml`, `video/webm`. Payload validates uploaded SVG
+  XML to reject active content on upload, and both `modifyResponseHeaders` in
+  `cms/src/collections/Media.ts` and `Caddyfile` serve SVG responses with
+  `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'`
+  and `X-Content-Type-Options: nosniff`.
 - Generated sizes: `thumbnail` 400×300, `card` 768×576 (center crop).
 - `alt` text field.
 - Public read; authenticated writes.
@@ -543,8 +546,13 @@ pnpm --dir cms generate:types
   surface with its own `draft` argument.
 - **Preview grant is HMAC-signed and slug-bound.** `/blog-api/preview` mints a
   `v1.<exp>.<slug>.<hmac>` token; drafts are served only when it verifies.
-- **Uploaded media is raster-only (no SVG).** Active content like SVG is refused
-  because media is served from the site origin.
+- **Uploaded SVGs are validated and served sandboxed.** `media` accepts
+  `image/svg+xml` alongside raster images and `video/webm`; Payload rejects
+  active SVG content on upload, and `modifyResponseHeaders` plus `Caddyfile`
+  serve SVG files with
+  `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'`
+  and `X-Content-Type-Options: nosniff` so direct navigation on the site origin
+  cannot execute script.
 - **The CMS proxy only forwards an allow-listed path.** The live-preview proxy
   only forwards `posts/<id>` and `globals/<slug>`, never `/api/users` or
   `/api/payload-preferences`.
