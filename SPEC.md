@@ -169,8 +169,10 @@ Behavior:
 Notes:
 
 - `ckRichText` stores **HTML**, not Slate. It is sanitized at render time with
-  DOMPurify using the allow-list in `ContentBlocksRenderer.astro`. Any new
-  allowed tag/attribute must be added there.
+  DOMPurify via the shared `web/src/lib/ckHtml.ts` helper (used by both
+  `ContentBlocksRenderer.astro` and the Vue preview renderer), which also wraps
+  tables in a keyboard-focusable `.article-prose__table-scroll` region after
+  sanitization. Any new allowed tag/attribute must be added there.
 - `codeBlock` uses `highlight.js/lib/common`; unknown/empty languages fall back
   to auto-detection. Line numbers are enabled unless the field is explicitly
   `false`.

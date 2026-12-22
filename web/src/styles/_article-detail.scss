@@ -220,6 +220,123 @@
     font-size: 0.875rem;
     text-align: center;
   }
+
+  figure.table {
+    margin: 0 0 1.5rem;
+    max-inline-size: 100%;
+
+    > .article-prose__table-scroll {
+      margin: 0;
+    }
+  }
+
+  &__table-scroll {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    margin: 0 0 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-primary);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    color: var(--text-body);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    text-align: left;
+  }
+
+  caption {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border-soft);
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    text-align: left;
+    caption-side: bottom;
+  }
+
+  th,
+  td {
+    padding: 0.8rem 1rem;
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: top;
+
+    p {
+      margin: 0;
+      font-size: inherit;
+      line-height: inherit;
+
+      + p {
+        margin-top: 0.5rem;
+      }
+    }
+
+    ul,
+    ol {
+      margin: 0.35rem 0 0;
+      padding-left: 1.25rem;
+    }
+
+    li {
+      font-size: inherit;
+      line-height: inherit;
+    }
+
+    code {
+      font-size: 0.8125rem;
+    }
+  }
+
+  thead {
+    th {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      font-weight: 600;
+      vertical-align: bottom;
+      white-space: nowrap;
+    }
+  }
+
+  tbody {
+    th {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    td {
+      transition: background-color 0.2s var(--ease);
+    }
+
+    tr:hover td {
+      background-color: var(--bg-tint);
+    }
+  }
+
+  tfoot {
+    th,
+    td {
+      border-top: 1px solid var(--border);
+      border-bottom: 0;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+  }
+
+  tbody:last-child tr:last-child {
+    > th,
+    > td {
+      border-bottom: 0;
+    }
+  }
 }
 
 .article-author {
