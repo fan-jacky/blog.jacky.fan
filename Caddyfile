@@ -31,9 +31,10 @@
 
 	# The CSP has no script-src/style-src: Astro islands and the Payload admin emit
 	# inline scripts, so a strict policy needs nonces and would break /admin.
-	# Everything that can be locked down without that is. SVG responses get the
-	# sandbox policy instead (mutually exclusive matchers, so order is irrelevant).
-	header @notUploadedSvg Content-Security-Policy "base-uri 'self'; object-src 'none'; form-action 'self'"
+	# Everything that can be locked down without that is. Use `?` so any upstream
+	# CSP (e.g. Payload's sandbox/XML CSP for SVG uploads stored without a `.svg`
+	# extension) is preserved, while `.svg` paths always force the sandbox policy.
+	header @notUploadedSvg ?Content-Security-Policy "base-uri 'self'; object-src 'none'; form-action 'self'"
 	header @uploadedSvg >Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'"
 
 	handle /admin* {
