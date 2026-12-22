@@ -39,7 +39,7 @@ export function sanitizeCkHtml(html: string): string {
     RETURN_DOM: true,
   })
 
-  if (!isHtmlElement(body) || !body.ownerDocument) {
+  if (!body || !isHtmlElement(body) || !body.ownerDocument) {
     return DOMPurify.sanitize(html, {
       ALLOWED_TAGS,
       ALLOWED_ATTR,
