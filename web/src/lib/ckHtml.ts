@@ -51,34 +51,38 @@ export function sanitizeCkHtml(html: string): string {
   const doc = body.ownerDocument
   const tables = Array.from(body.querySelectorAll('table'))
 
-  tables.forEach((table, index) => {
+  tables.forEach((table) => {
     const parent = table.parentElement
-    if (!parent || parent.classList.contains('article-prose__table-scroll')) return
+    if (!parent) return
 
-    const scrollRegion = doc.createElement('div')
-    scrollRegion.className = 'article-prose__table-scroll'
+    const hasScrollWrapper = parent.classList.contains('article-prose__table-scroll')
+    const scrollRegion = hasScrollWrapper ? parent : doc.createElement('div')
+
+    if (!hasScrollWrapper) {
+      scrollRegion.className = 'article-prose__table-scroll'
+    }
+
     scrollRegion.setAttribute('tabindex', '0')
     scrollRegion.setAttribute('role', 'region')
 
-    const figure = parent.matches('figure.table') ? parent : null
-    const caption = table.querySelector(':scope > caption') ?? figure?.querySelector(':scope > figcaption') ?? null
-    const captionText = caption?.textContent?.trim()
+    const wrapperParent = hasScrollWrapper ? parent.parentElement : parent
+    const figure = parent.matches('figure.table')
+      ? parent
+      : wrapperParent?.matches('figure.table')
+        ? wrapperParent
+        : null
+    const caption =
+      table.querySelector(':scope > caption') ??
+      figure?.querySelector(':scope > figcaption') ??
+      null
+    const captionText = caption?.textContent?.trim().replace(/\s+/g, ' ')
 
-    if (caption && captionText) {
-      const slug = captionText
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 40)
-      const captionId = caption.id || `article-table-caption-${slug || 'table'}-${index + 1}`
-      caption.id = captionId
-      scrollRegion.setAttribute('aria-labelledby', captionId)
-    } else {
-      scrollRegion.setAttribute('aria-label', 'Data table')
+    scrollRegion.setAttribute('aria-label', captionText || 'Data table')
+
+    if (!hasScrollWrapper) {
+      parent.insertBefore(scrollRegion, table)
+      scrollRegion.appendChild(table)
     }
-
-    parent.insertBefore(scrollRegion, table)
-    scrollRegion.appendChild(table)
   })
 
   return body.innerHTML
