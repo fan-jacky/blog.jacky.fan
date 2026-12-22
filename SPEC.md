@@ -542,8 +542,10 @@ pnpm --dir cms generate:types
   changes; do not hand-edit.
 - **Cache is per process.** Restarting `web` empties it; the first request per
   page re-fetches from the CMS.
-- **Node versions differ in intent.** Root `engines` says `>=22`, Docker images
-  use `node:26-alpine`. Keep Docker and local Node reasonably aligned.
+- **Node versions differ in intent.** Package `engines` track the active
+  dependency ranges (`^22.23.5 || ^24.22.3 || >=26.13.1` at root/`cms`,
+  `^22.23.4 || ^24.15.0 || >=26.0.0` in `web`), while Docker images use
+  `node:26-alpine`. Keep Docker and local Node reasonably aligned.
 - **Drafts require an authenticated read.** `posts.read` returns only
   `status: 'published'` to anonymous clients and denies anonymous `?draft=true`
   queries outright; unpublished drafts are never served to visitors. Draft
