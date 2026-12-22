@@ -30,3 +30,4 @@ cms/src/secret.ts
 .rollback/
 .env.pre*
 .env.bak*
+.DS_Store
