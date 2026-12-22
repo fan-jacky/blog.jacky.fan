@@ -478,10 +478,15 @@ read at runtime via `process.env`. `.env` files are gitignored.
 | `web` | `ghcr.io/fan-jacky/blog.jacky.fan-web:${IMAGE_TAG:-latest}` (build: `./web/Dockerfile`) | internal `4100` | `PAYLOAD_URL=http://cms:4201`, `PUBLIC_PAYLOAD_URL=""` |
 | `proxy` | `caddy:2-alpine` | `"${HOST_PORT_PROXY:-4100}:80"` | mounts `Caddyfile` |
 
-Dockerfiles use `node:26-alpine` and `pnpm@12.15.0`. The CMS image patches a
-Payload UI `Form` redirect (client-side navigation inside Docker) before
-building. The CMS runner stage strips `*.map` files from `.next`, so production
-images ship no server source maps. The web image builds with no CMS available.
+Dockerfiles build on `node:26-alpine` with `pnpm@12.15.0`, prune
+`devDependencies` before copying into the runner stage, upgrade Alpine packages
+(`apk upgrade --no-cache`), remove bundled `npm`/`npx`/`yarn`/`corepack` from
+the runner stages, run as non-root `USER node`, and define `HEALTHCHECK`
+commands. The CMS image patches a Payload UI `Form` redirect (client-side
+navigation inside Docker) before building, passes the build-time
+`PAYLOAD_SECRET` placeholder inline instead of via `ARG`/`ENV`, and strips
+`*.map` files from `.next` so production images ship no server source maps. The
+web image builds with no CMS available.
 
 ---
 

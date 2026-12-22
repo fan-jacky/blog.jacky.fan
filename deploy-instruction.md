@@ -179,13 +179,24 @@ For reference, the measured local ARM64 images are 778 MB (`web`) and 1.82 GB
 (`cms`) as reported by `docker images`; registry download sizes will differ.
 
 Both published images are public, so they must never contain secrets. They do
-not: the image `Config.Env` holds only `PATH`, `NODE_VERSION`, `NODE_ENV` and
-`PORT`, neither image contains a `.env` file, and build-argument placeholders do
-not appear in the artifact. Runtime secrets (`PREVIEW_SECRET`,
-`PAYLOAD_API_KEY`, `REVALIDATE_SECRET`, `PAYLOAD_SECRET`, `DATABASE_URI`) are
-injected by Compose at run time; the bundles reference them only by name. The
-`cms` runner stage also deletes every `*.map` from `.next`, so no server source
-maps ship in the image.
+not: the image `Config.Env` holds only `PATH`, `NODE_VERSION`, `NODE_ENV`,
+`PORT` (and `HOST`/`ASTRO_TELEMETRY_DISABLED` on `web`), neither image contains
+a `.env` file, and the CMS build-time `PAYLOAD_SECRET` placeholder is passed
+inline on build commands rather than through `ARG` or `ENV`. Runtime secrets
+(`PREVIEW_SECRET`, `PAYLOAD_API_KEY`, `REVALIDATE_SECRET`, `PAYLOAD_SECRET`,
+`DATABASE_URI`) are injected by Compose at run time; the bundles reference them
+only by name. Both runner stages upgrade Alpine packages, remove bundled
+`npm`/`npx`/`yarn`/`corepack`, drop `devDependencies`, run as non-root
+`USER node`, and declare a `HEALTHCHECK`. The `cms` runner stage also deletes
+every `*.map` from `.next`, so no server source maps ship in the image.
+
+If upgrading an existing host whose `cms_uploads` volume was created before the
+`cms` image switched to `USER node`, fix volume ownership once before starting
+the updated container:
+
+```bash
+docker compose run --rm -u root cms chown -R node:node /app/uploads
+```
 
 ### Local build (current path and fallback)
 

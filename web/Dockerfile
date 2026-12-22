@@ -20,7 +20,7 @@ ENV PUBLIC_PAYLOAD_URL=$PUBLIC_PAYLOAD_URL
 ENV PUBLIC_GTAG_ID=$PUBLIC_GTAG_ID
 ENV ASTRO_TELEMETRY_DISABLED=1
 
-RUN pnpm build
+RUN pnpm build && pnpm prune --prod
 
 # ─── Production stage ─────────────────────────────────────────────────────────
 # Serves the on-demand routes (pages, live preview, API) from the built server.
@@ -32,10 +32,20 @@ ENV HOST=0.0.0.0
 ENV PORT=4100
 ENV ASTRO_TELEMETRY_DISABLED=1
 
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/dist ./dist
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+       /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+    && chown node:node /app
+
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/dist ./dist
+
+USER node
 
 EXPOSE 4100
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 4100) + '/favicon.ico').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "dist/server/entry.mjs"]
