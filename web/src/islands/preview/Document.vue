@@ -106,9 +106,14 @@ function markRelatedImageFailed(id: string | number) {
                             <a href="https://github.com/redfrogsss" target="_blank" rel="noopener" class="article-author__link" aria-label="GitHub">
                                 <svg viewBox="0 0 16 16" fill="none"><path d="M8 1C4.13 1 1 4.13 1 8c0 3.1 2 5.72 4.78 6.65.35.06.48-.15.48-.33v-1.17c-1.94.42-2.35-.94-2.35-.94-.32-.81-.78-1.03-.78-1.03-.63-.43.05-.42.05-.42.7.05 1.07.72 1.07.72.62 1.07 1.64.76 2.04.58.06-.45.24-.76.44-.94-1.56-.18-3.2-.78-3.2-3.47 0-.77.27-1.4.72-1.89-.07-.17-.31-.88.07-1.83 0 0 .58-.19 1.9.71a6.6 6.6 0 013.48 0c1.32-.9 1.9-.71 1.9-.71.38.95.14 1.66.07 1.83.45.49.72 1.12.72 1.89 0 2.7-1.64 3.29-3.21 3.46.25.22.48.65.48 1.3v1.93c0 .18.12.4.48.33A7 7 0 0015 8c0-3.87-3.13-7-7-7z" fill="currentColor" /></svg>
                             </a>
-                            <a href="/rss.xml" class="article-author__link" aria-label="RSS feed">
-                                <svg viewBox="0 0 16 16" fill="none"><circle cx="3" cy="13" r="1.5" fill="currentColor" /><path d="M1 6a9 9 0 019 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><path d="M1 2a13 13 0 0113 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-                            </a>
+                            <button
+                                type="button"
+                                class="article-author__link"
+                                popovertarget="rss-popover"
+                                aria-label="Subscribe via RSS"
+                            >
+                                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="3" cy="13" r="1.5" fill="currentColor" /><path d="M1 6a9 9 0 019 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><path d="M1 2a13 13 0 0113 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+                            </button>
                         </div>
                     </div>
                 </section>
