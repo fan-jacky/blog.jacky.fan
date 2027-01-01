@@ -20,8 +20,8 @@ Astro.cache.set({
   tags: [CACHE_TAGS.posts, CACHE_TAGS.siteSettings],
 })
 
-// Mirrors /blog-api/payload-posts (depth 1, published only, sorted -publishedDate).
-const articles = (await fetchPayloadPosts({ depth: 1 })).map(toPayloadPostSummary)
+// Fetch all published posts (depth 1, published only, sorted -publishedDate).
+const articles = (await fetchPayloadPosts({ all: true, depth: 1 })).map(toPayloadPostSummary)
 
 const categoryOptions = (() => {
   const uniqueTags = new Set<string>()
@@ -35,9 +35,6 @@ const categoryOptions = (() => {
   return Array.from(uniqueTags).sort((left, right) => left.localeCompare(right))
 })()
 
-// Build-time default view: no search, 'all' filter, 'newest' sort — the API's
-// -publishedDate order already matches the Vue default state. Search, category
-// and sort are applied client-side by the script below.
 const filteredArticles = articles
 
 // Media URLs are relative to the CMS origin when stored as relative paths.
@@ -51,6 +48,10 @@ function getImageUrl(article: PayloadPostSummary): string {
 
 function getImageAlt(article: PayloadPostSummary): string {
   return resolvePayloadMediaAlt(article.title, article.featuredImage)
+}
+
+function formatArticleCount(count: number): string {
+  return `${count} ${count === 1 ? 'article' : 'articles'}`
 }
 ---
 
@@ -73,20 +74,9 @@ function getImageAlt(article: PayloadPostSummary): string {
           <div class="article-listing__filters reveal">
             <div class="article-listing__filters-row">
               <div class="article-listing__search">
-                <svg class="article-listing__search-icon" viewBox="0 0 16 16" fill="none"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.5"></circle><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+                <svg class="article-listing__search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.5"></circle><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
                 <label for="searchInput" class="sr-only">Search articles</label>
-                <input id="searchInput" type="text" class="article-listing__input" placeholder="Search articles...">
-              </div>
-            </div>
-            <div class="article-listing__filters-row">
-              <div class="article-listing__group">
-                <label class="article-listing__label" for="filterSelect">Category</label>
-                <select id="filterSelect" class="article-listing__select">
-                  <option value="all">All categories</option>
-                  {categoryOptions.map((option) => (
-                    <option value={option}>{option}</option>
-                  ))}
-                </select>
+                <input id="searchInput" type="search" class="article-listing__input" placeholder="Search articles...">
               </div>
               <div class="article-listing__group">
                 <label class="article-listing__label" for="sortSelect">Sort</label>
@@ -96,42 +86,77 @@ function getImageAlt(article: PayloadPostSummary): string {
                   <option value="az">A → Z</option>
                 </select>
               </div>
-              <button type="button" class="article-listing__reset">Reset</button>
+              <button type="button" class="article-listing__reset" hidden>Reset</button>
             </div>
+            {categoryOptions.length > 0 && (
+              <div class="article-listing__chips" role="group" aria-label="Filter by topic">
+                <button
+                  type="button"
+                  class="article-listing__chip article-listing__chip--active"
+                  data-topic-chip="all"
+                  aria-pressed="true"
+                >
+                  All
+                </button>
+                {categoryOptions.map((option) => (
+                  <button
+                    type="button"
+                    class="article-listing__chip"
+                    data-topic-chip={option}
+                    aria-pressed="false"
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div class="article-listing__count reveal">{filteredArticles.length} articles</div>
+          <div class="article-listing__count reveal" aria-live="polite">{formatArticleCount(filteredArticles.length)}</div>
 
           {filteredArticles.length > 0 && (
             <div class="article-list reveal">
-              {filteredArticles.map((article) => (
-                <a
-                  href={buildArticlePath(article.slug)}
-                  class="article-list-item"
-                  data-title={article.title}
-                  data-published-date={article.publishedDate ?? ''}
-                  data-tags={article.tags ?? ''}
-                  data-search={[article.title, article.description ?? '', article.tags ?? ''].join(' ').toLowerCase()}
-                >
-                  <div class="article-list-item__image">
-                    {getImageUrl(article) ? (
-                      <img src={getImageUrl(article)} alt={getImageAlt(article)} loading="lazy" />
-                    ) : (
-                      <div class="article-list-item__placeholder"></div>
-                    )}
-                  </div>
-                  <div class="article-list-item__content">
-                    <div class="article-list-item__meta">
-                      {getPrimaryPayloadTag(article.tags) && <span class="tag-pill">{getPrimaryPayloadTag(article.tags)}</span>}
-                      {article.publishedDate && <span>{formatPayloadDate(article.publishedDate)}</span>}
-                      {article.readTime ? <span>·</span> : null}
-                      {article.readTime ? <span>{article.readTime} min read</span> : null}
+              {filteredArticles.map((article) => {
+                const imageUrl = getImageUrl(article)
+                const primaryTag = getPrimaryPayloadTag(article.tags)
+                return (
+                  <a
+                    href={buildArticlePath(article.slug)}
+                    class="article-list-item"
+                    data-title={article.title}
+                    data-published-date={article.publishedDate ?? ''}
+                    data-tags={article.tags ?? ''}
+                    data-search={[article.title, article.description ?? '', article.tags ?? ''].join(' ').toLowerCase()}
+                  >
+                    <div class="article-list-item__image">
+                      {imageUrl ? (
+                        <>
+                          <img src={imageUrl} alt={getImageAlt(article)} loading="lazy" data-fallback-img />
+                          <div class="article-list-item__placeholder media-fallback" hidden aria-hidden="true">
+                            {primaryTag && <span class="media-fallback__tag">{primaryTag}</span>}
+                            <span class="media-fallback__title">{article.title}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div class="article-list-item__placeholder media-fallback" aria-hidden="true">
+                          {primaryTag && <span class="media-fallback__tag">{primaryTag}</span>}
+                          <span class="media-fallback__title">{article.title}</span>
+                        </div>
+                      )}
                     </div>
-                    <h2 class="article-list-item__title">{article.title}</h2>
-                    {article.description && <p class="article-list-item__excerpt">{article.description}</p>}
-                  </div>
-                </a>
-              ))}
+                    <div class="article-list-item__content">
+                      <div class="article-list-item__meta">
+                        {primaryTag && <span class="tag-pill">{primaryTag}</span>}
+                        {article.publishedDate && <span>{formatPayloadDate(article.publishedDate)}</span>}
+                        {article.readTime ? <span>·</span> : null}
+                        {article.readTime ? <span>{article.readTime} min read</span> : null}
+                      </div>
+                      <h2 class="article-list-item__title">{article.title}</h2>
+                      {article.description && <p class="article-list-item__excerpt">{article.description}</p>}
+                    </div>
+                  </a>
+                )
+              })}
             </div>
           )}
 
@@ -145,9 +170,9 @@ function getImageAlt(article: PayloadPostSummary): string {
 
 <script>
   const searchInput = document.getElementById('searchInput') as HTMLInputElement | null
-  const filterSelect = document.getElementById('filterSelect') as HTMLSelectElement | null
   const sortSelect = document.getElementById('sortSelect') as HTMLSelectElement | null
   const resetButton = document.querySelector('.article-listing__reset') as HTMLButtonElement | null
+  const chipButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-topic-chip]'))
   const articleList = document.querySelector('.article-list') as HTMLElement | null
   const countElement = document.querySelector('.article-listing__count') as HTMLElement | null
   const emptyMessage = document.querySelector('.article-listing__empty') as HTMLElement | null
@@ -156,14 +181,71 @@ function getImageAlt(article: PayloadPostSummary): string {
     ? Array.from(articleList.querySelectorAll<HTMLElement>('.article-list-item'))
     : []
 
-  function applyFilters(): void {
-    const query = (searchInput?.value ?? '').trim().toLowerCase()
-    const activeFilter = filterSelect?.value ?? 'all'
-    const activeSort = sortSelect?.value ?? 'newest'
+  const VALID_SORTS = new Set(['newest', 'oldest', 'az'])
+  let activeTag = 'all'
+
+  function resolveCanonicalTag(requested: string | null): string {
+    if (!requested) return 'all'
+    const normalized = requested.trim().toLowerCase()
+    if (!normalized || normalized === 'all') return 'all'
+
+    const matchingChip = chipButtons.find(
+      (chip) => (chip.dataset.topicChip ?? '').toLowerCase() === normalized,
+    )
+    return matchingChip?.dataset.topicChip ?? requested.trim()
+  }
+
+  function syncChipUi(): void {
+    for (const chip of chipButtons) {
+      const value = chip.dataset.topicChip ?? 'all'
+      const isActive = value.toLowerCase() === activeTag.toLowerCase()
+      chip.classList.toggle('article-listing__chip--active', isActive)
+      chip.setAttribute('aria-pressed', isActive ? 'true' : 'false')
+    }
+  }
+
+  type HistoryMode = 'none' | 'replace' | 'push'
+
+  function syncUrlParams(query: string, tag: string, sort: string, mode: 'replace' | 'push'): void {
+    const url = new URL(window.location.href)
+    if (query) {
+      url.searchParams.set('q', query)
+    } else {
+      url.searchParams.delete('q')
+    }
+
+    if (tag !== 'all') {
+      url.searchParams.set('tag', tag)
+    } else {
+      url.searchParams.delete('tag')
+    }
+
+    if (sort !== 'newest') {
+      url.searchParams.set('sort', sort)
+    } else {
+      url.searchParams.delete('sort')
+    }
+
+    const next = `${url.pathname}${url.search}${url.hash}`
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (next !== current) {
+      if (mode === 'push') {
+        window.history.pushState(null, '', next)
+      } else {
+        window.history.replaceState(null, '', next)
+      }
+    }
+  }
+
+  function applyFilters(historyMode: HistoryMode = 'push'): void {
+    const rawQuery = searchInput?.value ?? ''
+    const query = rawQuery.trim().toLowerCase()
+    const activeSort = sortSelect && VALID_SORTS.has(sortSelect.value) ? sortSelect.value : 'newest'
 
     const matches = items.filter((item) => {
       const tags = (item.dataset.tags ?? '').split(',').map((tag) => tag.trim()).filter(Boolean)
-      const matchesFilter = activeFilter === 'all' || tags.some((tag) => tag.toLowerCase() === activeFilter.toLowerCase())
+      const matchesFilter =
+        activeTag === 'all' || tags.some((tag) => tag.toLowerCase() === activeTag.toLowerCase())
 
       if (!matchesFilter) {
         return false
@@ -207,25 +289,62 @@ function getImageAlt(article: PayloadPostSummary): string {
     }
 
     if (countElement) {
-      countElement.textContent = `${sorted.length} articles`
+      countElement.textContent = `${sorted.length} ${sorted.length === 1 ? 'article' : 'articles'}`
     }
+
+    const hasActiveFilters = Boolean(query) || activeTag !== 'all' || activeSort !== 'newest'
+    if (resetButton) {
+      resetButton.hidden = !hasActiveFilters
+    }
+
+    syncChipUi()
+
+    if (historyMode !== 'none') {
+      syncUrlParams(rawQuery.trim(), activeTag, activeSort, historyMode)
+    }
+  }
+
+  function initFromUrl(): void {
+    const params = new URLSearchParams(window.location.search)
+    const initialQuery = params.get('q') ?? ''
+    const initialTag = resolveCanonicalTag(params.get('tag'))
+    const initialSort = params.get('sort') ?? 'newest'
+
+    if (searchInput) {
+      searchInput.value = initialQuery
+    }
+
+    activeTag = initialTag
+
+    if (sortSelect) {
+      sortSelect.value = VALID_SORTS.has(initialSort) ? initialSort : 'newest'
+    }
+
+    applyFilters('none')
   }
 
   function resetFilters(): void {
     if (searchInput) {
       searchInput.value = ''
     }
-    if (filterSelect) {
-      filterSelect.value = 'all'
-    }
+    activeTag = 'all'
     if (sortSelect) {
       sortSelect.value = 'newest'
     }
-    applyFilters()
+    applyFilters('push')
   }
 
-  searchInput?.addEventListener('input', applyFilters)
-  filterSelect?.addEventListener('change', applyFilters)
-  sortSelect?.addEventListener('change', applyFilters)
+  searchInput?.addEventListener('input', () => applyFilters('replace'))
+  sortSelect?.addEventListener('change', () => applyFilters('push'))
   resetButton?.addEventListener('click', resetFilters)
+
+  for (const chip of chipButtons) {
+    chip.addEventListener('click', () => {
+      activeTag = chip.dataset.topicChip ?? 'all'
+      applyFilters('push')
+    })
+  }
+
+  window.addEventListener('popstate', initFromUrl)
+  initFromUrl()
 </script>

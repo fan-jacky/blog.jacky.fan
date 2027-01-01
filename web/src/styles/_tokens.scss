@@ -1,12 +1,15 @@
 @use 'highlight.js/styles/github-dark.css';
 
 :root {
+  color-scheme: light;
   --bg-primary: #faf9f5;
   --bg-secondary: #f3f1eb;
   --bg-tertiary: #eae6dd;
   --bg-tint: #f7f4f0;
   --bg-dark: #1f1d1a;
   --bg-dark-soft: #2b2824;
+  --bg-code: #1a1816;
+  --border-code: rgba(245, 243, 239, 0.08);
   --text-primary: #1f1d1a;
   --text-body: #4a4742;
   --text-muted: #69655e;
@@ -30,22 +33,25 @@
 }
 
 html[data-theme='dark'] {
+  color-scheme: dark;
   --bg-primary: #141210;
   --bg-secondary: #1c1916;
   --bg-tertiary: #262320;
   --bg-tint: #181613;
-  --bg-dark: #f5f3ef;
-  --bg-dark-soft: #e8e4dc;
+  --bg-dark: #1c1916;
+  --bg-dark-soft: #262320;
+  --bg-code: #1a1816;
+  --border-code: #2e2a25;
   --text-primary: #f0ede6;
   --text-body: #c4bfb5;
-  --text-muted: #8c867a;
-  --text-inverse: #1f1d1a;
+  --text-muted: #989285;
+  --text-inverse: #f0ede6;
   --accent: #8ba8e0;
   --accent-hover: #a0baf0;
-  --accent-light: rgba(139, 168, 224, 0.10);
+  --accent-light: rgba(139, 168, 224, 0.12);
   --accent-glow: rgba(139, 168, 224, 0.10);
   --tag-bg: #262320;
-  --tag-text: #a0988a;
+  --tag-text: #b4aca0;
   --border: #2b2824;
   --border-soft: #24211e;
 }

@@ -1,0 +1,52 @@
+schema: spec-driven
+
+context: |
+  blog.jacky.fan is a personal blog composed of an Astro 7 server-rendered frontend (`web/`),
+  a Payload CMS 3 / Next.js 16 backend (`cms/`), MongoDB, and a Caddy single-origin proxy.
+  `SPEC.md` is the repository source of truth for system behavior, and `AGENTS.md` defines local
+  workflow and maintenance rules.
+
+  Non-obvious architectural constraints:
+  - Single origin: `/admin`, `/_next/*`, `/api/*`, and `/preview/*` route to Payload CMS;
+    everything else routes to Astro. New Astro HTTP endpoints MUST live under `/blog-api/*`.
+  - Media URLs stay relative (`PUBLIC_PAYLOAD_URL` empty) in proxy mode; never hard-code `:4101`
+    in browser-facing URLs.
+  - Preview parity: any content block or post rendering change MUST be implemented in both
+    Astro (`web/src/components/`) and the Vue preview island (`web/src/islands/preview/`),
+    including the island-local `web/src/islands/preview/payloadPost.ts` copy.
+  - Cache tag sync: literal tag strings in `web/src/lib/cache.ts` and
+    `cms/src/hooks/revalidateSite.ts` MUST stay identical. Every cacheable page must declare
+    `Astro.cache.set` tags; 404s and CMS errors must not be cached; draft autosaves must not purge.
+  - Security invariants: `ckRichText` HTML MUST pass through DOMPurify (`web/src/lib/ckHtml.ts`);
+    draft reads require an authenticated identity and a verified HMAC preview grant; GraphQL stays
+    disabled; live-preview proxy only forwards `posts/<id>` and `globals/<slug>`; uploaded SVGs
+    are validated and served with sandboxed CSP headers.
+  - `web` production builds (`pnpm --dir web build`) MUST succeed with no CMS running.
+  - Next.js Server Actions require any new public origin or tunnel in `CMS_ALLOWED_ORIGINS`,
+    `PAYLOAD_PUBLIC_SITE_URL`, or `PAYLOAD_PUBLIC_SITE_URLS`.
+  - `cms/src/payload-types.ts` is generated and gitignored; regenerate with
+    `pnpm --dir cms generate:types` after CMS schema changes.
+
+rules:
+  proposal:
+    - Reference the affected sections of `SPEC.md` and note whether `SPEC.md` requires updates.
+    - Explicitly state what is out of scope.
+  specs:
+    - Express every normative requirement with SHALL or MUST and at least one concrete WHEN/THEN scenario.
+    - Keep security, caching, and Astro/Vue preview parity requirements explicit when touching content, routes, or preview flows.
+  design:
+    - Document both Astro and `web/src/islands/preview/` impacts for any content or block change.
+    - Identify affected cache tags, `/blog-api/*` endpoints, proxy routes (`web/astro.config.mjs` and `Caddyfile`), and env vars.
+  tasks:
+    - Include a task to update `SPEC.md` in the same change whenever behavior, routes, collections, blocks, cache tags, env vars, or invariants change.
+    - Include verification tasks (`pnpm --dir web check`, `pnpm --dir web build`, and `pnpm --dir cms generate:types` when CMS schemas change).
+
+operations:
+  apply:
+    guidance:
+      - Update `SPEC.md` in the same change/commit when altering behavior or contracts per `AGENTS.md`.
+      - Run `pnpm --dir web check` and `pnpm --dir web build` before completing web changes.
+  archive:
+    guidance:
+      - Run `openspec validate --all --strict` to confirm all main specs remain valid after archiving.
+      - Confirm `SPEC.md` and archived OpenSpec specs agree on system behavior.

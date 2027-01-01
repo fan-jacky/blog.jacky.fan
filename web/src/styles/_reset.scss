@@ -7,7 +7,13 @@
 html {
   font-size: 18px;
   -webkit-font-smoothing: antialiased;
-  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -34,6 +40,10 @@ h3 { font-size: 1.25rem; font-weight: 600; }
 img {
   display: block;
   max-width: 100%;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 a {

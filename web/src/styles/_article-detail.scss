@@ -44,7 +44,15 @@
 
   &__header {
     max-width: 970px;
-    margin: 0 auto 1.5rem;
+    margin: 0 auto 2rem;
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
   }
 
   &__title {
@@ -74,7 +82,9 @@
   }
 
   &__body {
+    min-width: 0;
     max-width: 970px;
+    width: 100%;
     margin: 0 auto;
   }
 
@@ -128,6 +138,7 @@
     color: var(--text-primary);
     line-height: 1.2;
     letter-spacing: -0.02em;
+    scroll-margin-top: 5.5rem;
   }
 
   h2 {
@@ -195,11 +206,13 @@
     font-size: 0.875rem;
   }
 
-  pre {
+  pre:not(.payload-code-block__pre) {
+    color-scheme: dark;
     overflow-x: auto;
-    padding: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--border-code);
     border-radius: var(--radius);
-    background: var(--bg-dark);
+    background: var(--bg-code);
     color: #e5e0d8;
 
     code {
@@ -403,15 +416,28 @@
     justify-content: center;
     width: 36px;
     height: 36px;
+    padding: 0;
     border: 1px solid var(--border);
     border-radius: 50%;
+    background: transparent;
     color: var(--text-muted);
+    cursor: pointer;
     transition: border-color 0.2s var(--ease), background 0.2s var(--ease), color 0.2s var(--ease);
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
 
     &:hover {
       border-color: var(--accent);
       background: rgba(59, 92, 184, 0.04);
       color: var(--accent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
   }
 }

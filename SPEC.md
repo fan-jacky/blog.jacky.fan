@@ -15,7 +15,7 @@ changing a route, content block, cache tag, env var, or deployment path.
 
 A personal blog for Jacky FAN:
 
-- Public Astro site: home, article archive, article detail, about, RSS, sitemap.
+- Public Astro site: home, article archive, article detail, about, HTML sitemap, RSS, XML sitemap, `robots.txt`.
 - Payload CMS admin for posts, media, users, and site-wide copy.
 - Draft/live preview from the CMS into the public site.
 - Publish-time cache invalidation, so content changes appear without a rebuild
@@ -68,6 +68,7 @@ New frontend endpoints **must** go under `web/src/pages/blog-api/`.
 .
 ├── AGENTS.md                  # local dev workflow + agent rules
 ├── SPEC.md                    # this file
+├── openspec/                  # OpenSpec config, baseline specs, and changes
 ├── deploy-instruction.md      # Docker deployment guide
 ├── Caddyfile                  # production single-origin routing
 ├── docker-compose.yml         # mongodb + cms + web + proxy
@@ -171,22 +172,24 @@ Notes:
 - `ckRichText` stores **HTML**, not Slate. It is sanitized at render time with
   DOMPurify via the shared `web/src/lib/ckHtml.ts` helper (used by both
   `ContentBlocksRenderer.astro` and the Vue preview renderer), which also wraps
-  tables in a keyboard-focusable `.article-prose__table-scroll` region after
-  sanitization. Any new allowed tag/attribute must be added there.
+  tables in a keyboard-focusable `.article-prose__table-scroll` region and
+  assigns deterministic deduplicated heading IDs to `h1`–`h6` elements after
+  sanitization (keeping `id` excluded from `ALLOWED_ATTR`). Any new allowed
+  tag/attribute must be added there.
 - `codeBlock` uses `highlight.js/lib/common`; unknown/empty languages fall back
   to auto-detection. Line numbers are enabled unless the field is explicitly
   `false`.
 - `twoColumnImage` supports images and `video/webm` (rendered as muted,
   autoplaying, looping `<video>`). With no right image the left spans full width.
-- `richText` headings get stable, deduplicated IDs (`createHeadingId`) used by
-  the table of contents.
+- `richText` and `ckRichText` headings share one ordered, deduplicated ID sequence
+  (`createHeadingId` in `web/src/lib/ckHtml.ts`) used by the rendered Table of Contents.
 
 ### 4.3 Globals
 
 | Global | Slug | Fields |
 |--------|------|--------|
 | About Page | `about` | `body` (Slate rich text, required) |
-| Site Settings | `site_settings` | `navLinks[]`, `footerCopyright`, `footerLinks[]`, `homeAbout { title, body, linkText, linkUrl }` |
+| Site Settings | `site_settings` | `navLinks[]`, `footerCopyright`, `footerLinks[]`, `homeAbout { title, body, linkText, linkUrl }`, `rssPopover { title, description, feedUrl, readerLinks[], footerText, learnMoreLabel, learnMoreUrl }` |
 
 Links use `linkType` (`internal` \| `external`) plus `internalPath` or
 `externalUrl`. Nav and footer have hard-coded fallbacks in the Astro components
@@ -238,12 +241,14 @@ build time, so `pnpm --dir web build` does not need a running CMS.
 
 | Route | File | Behavior | Cache tags |
 |-------|------|----------|------------|
-| `/` | `pages/index.astro` | Featured post (newest) + 6 recent + `homeAbout` | `posts`, `site-settings` |
-| `/articles` | `pages/articles/index.astro` | Full published list; client-side search, tag filter, sort, reset | `posts`, `site-settings` |
-| `/articles/<slug>` | `pages/articles/[...slug].astro` | Post, TOC, author card, related posts, prev/next | `posts`, `site-settings`, `post:<slug>` |
+| `/` | `pages/index.astro` | Featured post (newest) + up to 6 distinct subsequent posts (`posts.slice(1, 7)`) + `homeAbout` | `posts`, `site-settings` |
+| `/articles` | `pages/articles/index.astro` | Full published archive (`all: true`); client-side search, topic chips/tag filter, sort, reset synced with URL query params | `posts`, `site-settings` |
+| `/articles/<slug>` | `pages/articles/[...slug].astro` | Post, rendered TOC (`richText` + `ckRichText`), clickable tag pills, author card, related posts, prev/next | `posts`, `site-settings`, `post:<slug>` |
 | `/about` | `pages/about.astro` | `about.body` through `SlateRenderer` | `about`, `site-settings` |
+| `/sitemap` | `pages/sitemap.astro` | Editorial HTML sitemap: core pages list, topics with counts, published articles grouped by year, Follow via RSS callout | `posts`, `site-settings` |
 | `/rss.xml` | `pages/rss.xml.ts` | Hand-built RSS 2.0, latest published posts | `posts`, `site-settings` |
-| `/sitemap.xml` | `pages/sitemap.xml.ts` | Home + article URLs | `posts`, `site-settings` |
+| `/sitemap.xml` | `pages/sitemap.xml.ts` | Indexable HTML routes (`/`, `/articles`, `/about`, `/sitemap`) + published article URLs | `posts`, `site-settings` |
+| `/robots.txt` | `public/robots.txt` | Static crawler policy disallowing admin/internal routes and advertising `https://blog.jacky.fan/sitemap.xml` | static asset |
 | `/cms-preview/<slug>` | `pages/cms-preview/[slug].astro` | Draft/live preview, Vue island, `noindex,nofollow` | never cached |
 | `/404` | `pages/404.astro` | Not-found shell | n/a |
 
@@ -263,12 +268,13 @@ unreachable (the page still returns a valid document).
 
 | Component | Responsibility |
 |-----------|----------------|
-| `layouts/Base.astro` | `<head>`, OG/Twitter image, fonts, dark-mode bootstrap, theme toggle (`Ctrl+Shift+D`), Lenis/locomotive smooth scroll, skip link, gtag |
-| `shared/NavBar.astro` | CMS nav links, active state, theme toggle, mobile overlay |
-| `shared/Footer.astro` | CMS copyright and links |
-| `article/Document.astro` | Hero, header/meta, content blocks, author card, related posts |
+| `layouts/Base.astro` | `<head>`, OG/Twitter image, `<link rel="alternate" type="application/rss+xml">` and `<link rel="sitemap">` auto-discovery tags, fonts, dark-mode bootstrap, theme toggle (`Alt+Shift+D`, `aria-pressed`, cross-tab sync), reduced-motion-gated Lenis/locomotive smooth scroll, per-card reveal observer, broken-image fallback handler, skip link, shared `<RssPopover />`, gtag |
+| `shared/RssPopover.astro` | Shared native `popover="auto"` (`#rss-popover`) subscribe panel mounted once in `Base.astro`: CMS-configurable heading, description, feed URL, quick-open reader links (URL-sanitized), and footer learn-more link via `SiteSettings.rssPopover` (with defaults); one-click Copy URL with inline confirmation and `aria-live="polite"` status; smooth top-layer entry/exit transitions (`transition-behavior: allow-discrete`, `@starting-style`, plus `data-closing` fallback) and progressive `@oddbird/popover-polyfill` fallback |
+| `shared/NavBar.astro` | CMS nav links, active state, theme toggle, keyboard-accessible mobile dialog overlay (`Escape`, focus trap, focus return) |
+| `shared/Footer.astro` | CMS copyright and links via `web/src/lib/footerLinks.ts` (links targeting `/rss.xml` render as `popovertarget="rss-popover"` buttons; links targeting `/sitemap.xml` normalize to `/sitemap`; default fallback includes RSS and `/sitemap`) |
+| `article/Document.astro` | Hero (with media fallback), centered `970px` header/meta with clickable tag pills and body column, content blocks, author card (with RSS `popovertarget="rss-popover"` trigger), related posts, and single floating `<TableOfContent />` when headings exist |
 | `article/Navigator.astro` | Previous / next article |
-| `article/TableOfContent.astro` | Static TOC from `richText` headings |
+| `article/TableOfContent.astro` | Floating TOC pill trigger (showing current section label and `index/total` progress via `web/src/lib/tocScrollSpy.ts`) and native `popover="auto"` panel (`#article-toc-popover`) listing `richText` + `ckRichText` headings with smooth top-layer exit fallback and progressive `@oddbird/popover-polyfill` via `web/src/lib/popover.ts` |
 | `content/ContentBlocksRenderer.astro` | Dispatches block types; sanitizes CKEditor HTML |
 | `content/SlateRenderer.astro` | Slate → escaped HTML; heading IDs, links, uploads, code, image lightbox |
 | `content/PayloadCodeBlock.astro` | highlight.js + line numbers + copy-to-clipboard |
@@ -290,7 +296,11 @@ the Astro components for draft preview:
   read-time, tags, TOC, media, or block logic.
 
 Any new content block or rendering rule must be implemented in **both** the
-Astro renderer and the preview island.
+Astro renderer and the preview island. Because `/cms-preview/[slug].astro`
+renders inside `Base.astro`, preview components (`Document.vue` author card and
+`Footer.vue`) invoke the shared `#rss-popover` natively via
+`popovertarget="rss-popover"`, and `Footer.vue` shares `web/src/lib/footerLinks.ts`
+with `Footer.astro` to normalize `/rss.xml` and `/sitemap.xml` footer links.
 
 ### 5.5 Data layer
 
@@ -301,7 +311,10 @@ Astro renderer and the preview island.
   (needed to read drafts in preview).
 - `fetchPayloadPosts(options)` defaults: `depth 0`, `draft false`,
   `sort -publishedDate`, `where[status][equals]=published` unless
-  `onlyPublished: false`; `slug` forces `limit: 1`.
+  `onlyPublished: false`; `slug` forces `limit: 1`; `all: true` iterates
+  Payload pagination (`limit: 100` while `hasNextPage`) so `/articles`,
+  `/articles/<slug>`, `/sitemap`, `/rss.xml`, and `/sitemap.xml` never truncate at
+  Payload's 10-post default.
 - `fetchPayloadPostBySlug`, `fetchPayloadAbout`, `fetchPayloadSiteSettings`.
 - An unreachable CMS **throws** rather than returning empty data, so a failed
   render is not cached as an empty page. RSS/sitemap are the only callers that
@@ -314,14 +327,23 @@ Astro renderer and the preview island.
 - Read-time estimation.
 - Tag parsing (`comma-separated` → trimmed array, first tag = primary).
 - Media URL/alt resolution (relative URLs are kept relative in proxy mode).
-- Heading-ID generation and TOC extraction (rich-text blocks only).
+- Heading-ID generation (`createHeadingId` re-exported from `web/src/lib/ckHtml.ts`) and TOC extraction across both `richText` and `ckRichText` blocks in document order.
 - Date formatting (`Intl.DateTimeFormat`, `en`, long month).
+
+`web/src/lib/popover.ts` and `web/src/lib/tocScrollSpy.ts` provide shared client helpers:
+
+- `popover.ts`: conditional `@oddbird/popover-polyfill` loader (`ensurePopoverPolyfill`), lazy `overlay` + discrete `display` transition probe (`supportsTopLayerExit`), and `data-closing` exit helper (`closePopoverSmoothly`) shared by `RssPopover.astro`, `article/TableOfContent.astro`, and `islands/preview/TableOfContent.vue`.
+- `tocScrollSpy.ts`: `IntersectionObserver`-based heading tracker (`observeArticleHeadings`) emitting `{ activeId, activeIndex, activeText, total }` for both Astro and preview TOC popovers.
 
 ### 5.6 Styling
 
-- SCSS partials imported in order by `web/src/styles/global.scss`.
-- Design tokens in `_tokens.scss` (`--bg-*`, `--text-*`, `--accent`, radii,
-  fonts, easing); dark theme via `html[data-theme='dark']`.
+- SCSS partials imported in order by `web/src/styles/global.scss` (including `_sitemap.scss` for `/sitemap`, `_rss-popover.scss`, and `_toc-popover.scss` with floating TOC pill trigger, progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, fixed/mobile bottom-sheet fallbacks, and top-layer entry/exit transitions using `transition-behavior: allow-discrete`, `overlay`, `@starting-style`, and reduced-motion guards).
+- Design tokens in `_tokens.scss` (`--bg-*`, `--bg-code`, `--border-code`, `--text-*`, `--accent`, radii,
+  fonts, easing) with `color-scheme: light` / `dark`; dark theme via `html[data-theme='dark']`
+  keeps `.site-section--dark` on an elevated dark surface and prose `<pre>` on `--bg-code`.
+- Motion & accessibility: reveal animations opt in via `@media (prefers-reduced-motion: no-preference)`,
+  hover transforms disable under `prefers-reduced-motion: reduce`, and `_responsive.scss` cascades
+  in strictly descending width order (`900px` → `768px` → `640px` → `520px` → `480px` → `400px`).
 - Tailwind + daisyUI (`winter` customized, `night` dark theme) for utility
   classes and a few legacy panels.
 - Naming convention is **BEM** (`block__element--modifier`).

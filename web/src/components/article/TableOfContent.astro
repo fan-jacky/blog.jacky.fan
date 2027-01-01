@@ -1,50 +1,192 @@
 ---
-// Port of components/article/TableOfContent.vue (build-time static rendering).
-// The Vue version renders pure static links (no scroll-spy script), so there
-// is no client script here; links are computed server-side via
-// extractContentBlocksTableOfContents() in lib/payloadPost.ts.
 import type { PayloadTocLink } from '@/types/payload'
 
 interface Props {
-    links: PayloadTocLink[]
+  links: PayloadTocLink[]
 }
 
 const { links } = Astro.props
 ---
 
-<div class="bg-base-100 rounded-lg shadow-md my-4 px-8 py-12 hidden lg:block sticky top-4">
-    <div class="prose">
-        <h4 class="text-xl">
-            <svg
+{
+  links.length > 0 && (
+    <>
+      <button
+        type="button"
+        class="article-toc-trigger"
+        popovertarget="article-toc-popover"
+        aria-label="Open table of contents"
+        data-toc-trigger
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="1.5"
+          stroke="currentColor"
+          class="article-toc-trigger__icon"
+          aria-hidden="true"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
+          />
+        </svg>
+        <span class="article-toc-trigger__label" data-toc-active-label>
+          {links[0].text}
+        </span>
+        <span class="article-toc-trigger__count" data-toc-active-count>
+          {`1/${links.length}`}
+        </span>
+      </button>
+
+      <nav
+        id="article-toc-popover"
+        class="article-toc-popover"
+        popover="auto"
+        aria-labelledby="article-toc-popover-title"
+        data-article-toc
+        data-lenis-prevent
+      >
+        <div class="article-toc-popover__header">
+          <div class="article-toc-popover__heading">
+            <span class="article-toc-popover__badge" aria-hidden="true">
+              <svg
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke-width="1.5"
                 stroke="currentColor"
-                class="inline h-[1.2em] mb-1 mr-1"
-            >
+              >
                 <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
-                ></path>
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
+                />
+              </svg>
+            </span>
+            <h2 id="article-toc-popover-title" class="article-toc-popover__title">
+              On this page
+            </h2>
+          </div>
+          <button
+            type="button"
+            class="article-toc-popover__close"
+            popovertarget="article-toc-popover"
+            popovertargetaction="hide"
+            aria-label="Close table of contents"
+            data-toc-close
+          >
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M4 4l8 8M12 4l-8 8"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
             </svg>
-            Table of Content
-        </h4>
-        {
-            links.length ? (
-                <ul>
-                    {links.map((link) => (
-                        <li class:list={[link.depth > 2 ? 'pl-4' : null]}>
-                            <a href={`#${link.id}`} class="hover:text-blue-500 no-underline font-normal transition-all">
-                                {link.text}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
-            ) : (
-                <p class="text-sm text-base-content/60">No headings in this post.</p>
-            )
+          </button>
+        </div>
+
+        <ul class="article-toc-popover__list">
+          {links.map((link) => (
+            <li
+              class:list={[
+                'article-toc-popover__item',
+                { 'article-toc-popover__item--sub': link.depth > 2 },
+              ]}
+            >
+              <a
+                href={`#${link.id}`}
+                class="article-toc-popover__link"
+                data-toc-link={link.id}
+              >
+                {link.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
+  )
+}
+
+<script>
+  import type { PayloadTocLink } from '@/types/payload'
+  import {
+    closePopoverSmoothly,
+    ensurePopoverPolyfill,
+    supportsTopLayerExit,
+  } from '@/lib/popover'
+  import { observeArticleHeadings } from '@/lib/tocScrollSpy'
+
+  ensurePopoverPolyfill()
+
+  const popover = document.getElementById('article-toc-popover')
+
+  if (popover instanceof HTMLElement) {
+    const linkEls = Array.from(popover.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'))
+    const activeLabel = document.querySelector<HTMLElement>('[data-toc-active-label]')
+    const activeCount = document.querySelector<HTMLElement>('[data-toc-active-count]')
+    const closeButton = popover.querySelector<HTMLButtonElement>('[data-toc-close]')
+
+    const tocLinks: PayloadTocLink[] = linkEls
+      .map((el) => {
+        const id = el.dataset.tocLink
+        if (!id) return null
+        return {
+          id,
+          text: el.textContent?.trim() ?? '',
+          depth: el.closest('.article-toc-popover__item--sub') ? 3 : 2,
         }
-    </div>
-</div>
+      })
+      .filter((item): item is PayloadTocLink => item !== null)
+
+    if (tocLinks.length > 0) {
+      observeArticleHeadings(tocLinks, (state) => {
+        for (const link of linkEls) {
+          const isActive = link.dataset.tocLink === state.activeId
+          link.classList.toggle('article-toc-popover__link--active', isActive)
+          if (isActive) {
+            link.setAttribute('aria-current', 'true')
+          } else {
+            link.removeAttribute('aria-current')
+          }
+        }
+
+        if (activeLabel) {
+          activeLabel.textContent = state.activeText
+        }
+        if (activeCount) {
+          activeCount.textContent = `${state.activeIndex + 1}/${state.total}`
+        }
+      })
+    }
+
+    popover.addEventListener('beforetoggle', (event) => {
+      if ('newState' in event && event.newState === 'open') {
+        popover.removeAttribute('data-closing')
+      }
+    })
+
+    popover.addEventListener('toggle', (event) => {
+      if ('newState' in event && event.newState === 'open') {
+        const activeLink = popover.querySelector<HTMLElement>('.article-toc-popover__link--active')
+        activeLink?.scrollIntoView({ block: 'nearest' })
+      }
+    })
+
+    closeButton?.addEventListener('click', (event) => {
+      if (supportsTopLayerExit()) return
+      event.preventDefault()
+      void closePopoverSmoothly(popover)
+    })
+
+    for (const link of linkEls) {
+      link.addEventListener('click', () => {
+        void closePopoverSmoothly(popover)
+      })
+    }
+  }
+</script>

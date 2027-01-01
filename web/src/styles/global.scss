@@ -37,6 +37,9 @@
 // About page
 @use 'about';
 
+// HTML Sitemap page
+@use 'sitemap';
+
 // Article detail page (prose, author, related, nav)
 @use 'article-detail';
 
@@ -45,6 +48,12 @@
 
 // Reusable components (preview banner, modal, code block)
 @use 'components';
+
+// RSS subscribe popover
+@use 'rss-popover';
+
+// Article table of contents popover
+@use 'toc-popover';
 
 // Responsive media queries
 @use 'responsive';

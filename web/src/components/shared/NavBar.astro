@@ -70,8 +70,9 @@ function isActiveLink(link: SiteLink): boolean {
       <button
         type="button"
         class="theme-toggle"
-        aria-label="Toggle dark mode"
-        title="Toggle dark mode (Ctrl+Shift+D)"
+        aria-label="Dark mode"
+        aria-pressed="false"
+        title="Toggle dark mode (Alt+Shift+D)"
       >
         <svg class="theme-toggle__icon--sun" viewBox="0 0 16 16" fill="none">
           <circle cx="8" cy="8" r="3" fill="currentColor"></circle>
@@ -99,6 +100,9 @@ function isActiveLink(link: SiteLink): boolean {
 <div
   class="mobile-nav-overlay"
   id="mobile-nav-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Navigation menu"
   aria-hidden="true"
 >
   <button
@@ -148,8 +152,21 @@ function isActiveLink(link: SiteLink): boolean {
     header?.classList.toggle('is-scrolled', window.scrollY > 10)
   }
 
-  function setMobileMenuOpen(open: boolean) {
+  function getFocusableElements(container: HTMLElement): HTMLElement[] {
+    return Array.from(
+      container.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    )
+  }
+
+  function setMobileMenuOpen(open: boolean, restoreFocus = true) {
     if (!overlay || !toggleButton) {
+      return
+    }
+
+    const wasOpen = overlay.classList.contains('mobile-nav-overlay--open')
+    if (wasOpen === open) {
       return
     }
 
@@ -158,6 +175,18 @@ function isActiveLink(link: SiteLink): boolean {
     toggleButton.classList.toggle('mobile-nav-toggle--open', open)
     toggleButton.setAttribute('aria-expanded', open ? 'true' : 'false')
     document.body.style.overflow = open ? 'hidden' : ''
+
+    if (open) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (overlay.classList.contains('mobile-nav-overlay--open')) {
+            closeButton?.focus({ preventScroll: true })
+          }
+        })
+      })
+    } else if (restoreFocus) {
+      toggleButton.focus({ preventScroll: true })
+    }
   }
 
   if (toggleButton) {
@@ -168,6 +197,35 @@ function isActiveLink(link: SiteLink): boolean {
 
   closeButton?.addEventListener('click', () => {
     setMobileMenuOpen(false)
+  })
+
+  document.addEventListener('keydown', (event) => {
+    if (!overlay || !overlay.classList.contains('mobile-nav-overlay--open')) {
+      return
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setMobileMenuOpen(false)
+      return
+    }
+
+    if (event.key === 'Tab') {
+      const focusable = getFocusableElements(overlay)
+      if (!focusable.length) return
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+
+      if (event.shiftKey && (active === first || !overlay.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !overlay.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
   })
 
   syncScrolledState()

@@ -4,7 +4,7 @@
 // always rendered (hidden inline) and revealed client-side when the
 // `payload-preview=1` cookie is present.
 ---
-<div class="preview-banner" style="display: none;">
+<div class="preview-banner" hidden>
   <span class="preview-banner__text">Preview mode — this content may not be published yet.</span>
   <a
     href="/blog-api/disable-preview"
@@ -22,6 +22,6 @@
   const banner = document.querySelector<HTMLElement>('.preview-banner')
 
   if (banner && hasPayloadPreviewCookie()) {
-    banner.style.display = ''
+    banner.hidden = false
   }
 </script>

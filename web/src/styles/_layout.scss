@@ -24,7 +24,7 @@
 
 .site-section {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   padding: 7rem 0;
 
   &--tinted {
@@ -50,7 +50,8 @@
   }
 
   &--listing,
-  &--about {
+  &--about,
+  &--sitemap {
     padding-top: 7rem;
   }
 }

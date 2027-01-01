@@ -1,17 +1,42 @@
 html[data-theme='dark'] .site-section--dark {
+  background: var(--bg-dark);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+
   .section-label {
-    color: rgba(31, 29, 26, 0.7) !important;
+    color: var(--accent);
   }
 
   .section-subtitle {
-    color: rgba(31, 29, 26, 0.7);
+    color: var(--text-muted);
   }
 
-  // .about-blurb sits on an inverted (cream) background in dark mode,
-  // so it needs the light-theme accent, not the dark-theme one.
-  .about-blurb__link {
-    color: #3b5cb8;
+  .about-blurb__text {
+    color: var(--text-body);
+    opacity: 1;
   }
+
+  .about-blurb__link {
+    color: var(--accent);
+
+    &:hover {
+      color: var(--accent-hover);
+    }
+  }
+}
+
+html[data-theme='dark'] .article-author__avatar {
+  background: linear-gradient(135deg, rgba(139, 168, 224, 0.22), var(--bg-tertiary));
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .blog-hero__placeholder,
+html[data-theme='dark'] .article-card__placeholder,
+html[data-theme='dark'] .article-list-item__placeholder,
+html[data-theme='dark'] .article-page__hero-placeholder {
+  background: linear-gradient(135deg, rgba(139, 168, 224, 0.14), rgba(38, 35, 32, 0.96));
+  color: var(--text-primary);
 }
 
 html[data-theme='dark'] .geo-circle--lg {
@@ -35,9 +60,9 @@ html[data-theme='dark'] .article-card:hover {
 }
 
 html[data-theme='dark'] .article-listing__input:focus {
-  box-shadow: 0 0 0 3px rgba(139, 168, 224, 0.10);
+  box-shadow: 0 0 0 3px rgba(139, 168, 224, 0.14);
 }
 
 html[data-theme='dark'] .article-listing__select {
-  background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%237a7670' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%23989285' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 }

@@ -17,16 +17,31 @@
   &__links {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 2rem;
     font-size: 0.875rem;
 
-    a {
+    a,
+    .site-footer__link-button {
+      padding: 0;
+      border: 0;
+      background: transparent;
       color: var(--text-muted);
+      font-family: inherit;
+      font-size: inherit;
       font-weight: 500;
+      line-height: inherit;
+      cursor: pointer;
       transition: color 0.2s;
 
       &:hover {
         color: var(--text-primary);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 3px;
       }
     }
   }

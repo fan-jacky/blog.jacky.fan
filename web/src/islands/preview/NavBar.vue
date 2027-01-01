@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PayloadSiteSettings, SiteLink } from '@/types/payload'
 
 const payloadUrl = import.meta.env.PUBLIC_PAYLOAD_URL || ''
@@ -7,8 +7,13 @@ const payloadUrl = import.meta.env.PUBLIC_PAYLOAD_URL || ''
 const activePath = ref('/')
 const isScrolled = ref(false)
 const isMobileMenuOpen = ref(false)
+const isDark = ref(false)
 const mounted = ref(false)
 const settings = ref<PayloadSiteSettings | null>(null)
+
+const toggleButtonRef = ref<HTMLButtonElement | null>(null)
+const closeButtonRef = ref<HTMLButtonElement | null>(null)
+const overlayRef = ref<HTMLElement | null>(null)
 
 // Fallback links if CMS hasn't been configured yet
 const defaultLinks: SiteLink[] = [
@@ -20,6 +25,10 @@ const defaultLinks: SiteLink[] = [
 const links = computed<SiteLink[]>(() => settings.value?.navLinks?.length
   ? settings.value.navLinks
   : defaultLinks,
+)
+
+const themeButtonTitle = computed(() =>
+  isDark.value ? 'Switch to light mode (Alt+Shift+D)' : 'Switch to dark mode (Alt+Shift+D)',
 )
 
 function resolveLinkHref(link: SiteLink): string {
@@ -44,31 +53,75 @@ function syncScrolledState() {
   isScrolled.value = window.scrollY > 10
 }
 
-function openMobileMenu() {
-  isMobileMenuOpen.value = true
-  document.body.style.overflow = 'hidden'
+function syncThemeState() {
+  isDark.value = document.documentElement.getAttribute('data-theme') === 'dark'
 }
 
-function closeMobileMenu() {
+async function openMobileMenu() {
+  isMobileMenuOpen.value = true
+  document.body.style.overflow = 'hidden'
+  await nextTick()
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      if (isMobileMenuOpen.value) {
+        closeButtonRef.value?.focus({ preventScroll: true })
+      }
+    })
+  })
+}
+
+function closeMobileMenu(restoreFocus = true) {
+  if (!isMobileMenuOpen.value) return
   isMobileMenuOpen.value = false
   document.body.style.overflow = ''
+  if (restoreFocus) {
+    toggleButtonRef.value?.focus({ preventScroll: true })
+  }
+}
+
+function handleDocumentKeydown(event: KeyboardEvent) {
+  if (!isMobileMenuOpen.value || !overlayRef.value) {
+    return
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMobileMenu(true)
+    return
+  }
+
+  if (event.key === 'Tab') {
+    const focusable = Array.from(
+      overlayRef.value.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    )
+    if (!focusable.length) return
+
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    const active = document.activeElement
+
+    if (event.shiftKey && (active === first || !overlayRef.value.contains(active))) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && (active === last || !overlayRef.value.contains(active))) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 }
 
 onMounted(async () => {
   mounted.value = true
   activePath.value = window.location.pathname
 
-  // Theme init + toggling are owned by the Base layout (bootstrap script and
-  // delegated .theme-toggle / Ctrl+Shift+D handlers), so the island only
-  // tracks scroll state and the mobile menu here.
-
+  syncThemeState()
   syncScrolledState()
   window.addEventListener('scroll', syncScrolledState, { passive: true })
+  window.addEventListener('themechange', syncThemeState)
+  document.addEventListener('keydown', handleDocumentKeydown)
 
-  // The island is client-only, so site settings are fetched from the CMS on
-  // mount. Skipped in same-origin proxy mode (no public CMS URL configured) —
-  // the fallback links apply, matching the Nuxt behavior when the client
-  // fetch fails.
   if (!payloadUrl) {
     return
   }
@@ -85,6 +138,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', syncScrolledState)
+  window.removeEventListener('themechange', syncThemeState)
+  document.removeEventListener('keydown', handleDocumentKeydown)
   document.body.style.overflow = ''
 })
 </script>
@@ -120,8 +175,9 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="theme-toggle"
-          aria-label="Toggle dark mode"
-          title="Toggle dark mode (Ctrl+Shift+D)"
+          aria-label="Dark mode"
+          :aria-pressed="isDark ? 'true' : 'false'"
+          :title="themeButtonTitle"
         >
           <svg class="theme-toggle__icon--sun" viewBox="0 0 16 16" fill="none">
             <circle cx="8" cy="8" r="3" fill="currentColor" />
@@ -132,12 +188,13 @@ onBeforeUnmount(() => {
           </svg>
         </button>
         <button
+          ref="toggleButtonRef"
           type="button"
           :class="['mobile-nav-toggle', { 'mobile-nav-toggle--open': isMobileMenuOpen }]"
           :aria-expanded="isMobileMenuOpen"
           aria-controls="mobile-nav-overlay"
           aria-label="Toggle navigation menu"
-          @click="isMobileMenuOpen ? closeMobileMenu() : openMobileMenu()"
+          @click="isMobileMenuOpen ? closeMobileMenu(true) : openMobileMenu()"
         >
           <span />
           <span />
@@ -149,15 +206,20 @@ onBeforeUnmount(() => {
 
   <Teleport v-if="mounted" to="body">
     <div
+      ref="overlayRef"
       :class="['mobile-nav-overlay', { 'mobile-nav-overlay--open': isMobileMenuOpen }]"
       id="mobile-nav-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navigation menu"
       :aria-hidden="!isMobileMenuOpen"
     >
       <button
+        ref="closeButtonRef"
         class="mobile-nav-overlay__close"
         type="button"
         aria-label="Close navigation menu"
-        @click="closeMobileMenu"
+        @click="closeMobileMenu(true)"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18" />

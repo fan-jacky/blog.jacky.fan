@@ -1,39 +1,71 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { sanitizeCkHtml } from '@/lib/ckHtml'
 import type { PayloadContentBlock } from '@/types/payload'
+import { extractTableOfContents } from '../payloadPost'
 import PayloadCodeBlock from './PayloadCodeBlock.vue'
 import SlateRenderer from './SlateRenderer.vue'
 import TwoColumnImage from './TwoColumnImage.vue'
 
-defineProps<{
+const props = defineProps<{
   blocks: PayloadContentBlock[]
 }>()
+
+const preparedBlocks = computed(() => {
+  const headingIds = new Map<string, number>()
+
+  return props.blocks.map((block, index) => {
+    if (block.blockType === 'richText') {
+      const initialHeadingIds = new Map(headingIds)
+      extractTableOfContents(block.body ?? [], headingIds)
+      return {
+        block,
+        key: `${block.blockType}-${block.id ?? index}`,
+        initialHeadingIds,
+      }
+    }
+
+    if (block.blockType === 'ckRichText') {
+      return {
+        block,
+        key: `${block.blockType}-${block.id ?? index}`,
+        html: sanitizeCkHtml(block.body ?? '', headingIds),
+      }
+    }
+
+    return {
+      block,
+      key: `${block.blockType}-${block.id ?? index}`,
+    }
+  })
+})
 </script>
 
 <template>
   <div class="article-content">
-    <template v-for="(block, index) in blocks" :key="`${block.blockType}-${block.id ?? index}`">
+    <template v-for="entry in preparedBlocks" :key="entry.key">
       <SlateRenderer
-        v-if="block.blockType === 'richText'"
-        :nodes="block.body ?? []"
+        v-if="entry.block.blockType === 'richText'"
+        :nodes="entry.block.body ?? []"
+        :initial-heading-ids="entry.initialHeadingIds"
       />
       <div
-        v-else-if="block.blockType === 'ckRichText'"
+        v-else-if="entry.block.blockType === 'ckRichText'"
         class="article-prose ck-rich-text"
-        v-html="sanitizeCkHtml(block.body ?? '')"
+        v-html="entry.html"
       />
       <PayloadCodeBlock
-        v-else-if="block.blockType === 'codeBlock'"
-        :code="block.code"
-        :language="block.language"
-        :show-line-numbers="block.showLineNumbers"
+        v-else-if="entry.block.blockType === 'codeBlock'"
+        :code="entry.block.code"
+        :language="entry.block.language"
+        :show-line-numbers="entry.block.showLineNumbers"
       />
       <TwoColumnImage
-        v-else-if="block.blockType === 'twoColumnImage'"
-        :left-image="block.leftImage"
-        :left-caption="block.leftCaption"
-        :right-image="block.rightImage"
-        :right-caption="block.rightCaption"
+        v-else-if="entry.block.blockType === 'twoColumnImage'"
+        :left-image="entry.block.leftImage"
+        :left-caption="entry.block.leftCaption"
+        :right-image="entry.block.rightImage"
+        :right-caption="entry.block.rightCaption"
       />
     </template>
   </div>
