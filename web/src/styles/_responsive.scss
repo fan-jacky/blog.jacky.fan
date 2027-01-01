@@ -99,6 +99,15 @@
     width: 100%;
     margin-left: 0;
   }
+
+  .sitemap-page__pages {
+    grid-template-columns: 1fr;
+  }
+
+  .sitemap-page__feeds {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 @media (max-width: 640px) {
@@ -145,6 +154,16 @@
   .article-prose th,
   .article-prose td {
     padding: 0.65rem 0.75rem;
+  }
+
+  .sitemap-page__article-link {
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
+  }
+
+  .sitemap-page__article-tag {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 
