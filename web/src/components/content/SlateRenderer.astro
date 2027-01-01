@@ -16,6 +16,7 @@ import { createHeadingId, extractTextFromSlate } from '@/lib/payloadPost'
 
 interface Props {
     nodes: SlateNode[]
+    headingIds?: Map<string, number>
 }
 
 const props = Astro.props
@@ -192,7 +193,7 @@ function renderNode(node: SlateNode, headingIds: Map<string, number>): string {
 // Unique per-instance id so each image trigger can find its own lightbox.
 const modalId = `content-modal-${Math.random().toString(36).slice(2, 10)}`
 
-const headingIds = new Map<string, number>()
+const headingIds = props.headingIds ?? new Map<string, number>()
 const renderedHtml = (props.nodes ?? [])
     .map((node) => renderNode(node, headingIds))
     .filter(Boolean)

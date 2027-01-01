@@ -68,11 +68,12 @@
   backdrop-filter: blur(20px);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.35s var(--ease), visibility 0.35s var(--ease);
+  transition: opacity 0.35s var(--ease), visibility 0s linear 0.35s;
 
   &--open {
     opacity: 1;
     visibility: visible;
+    transition: opacity 0.35s var(--ease), visibility 0s;
   }
 
   &__close {
@@ -126,10 +127,36 @@
   }
 
   &--open &__link {
-    animation: mobileNavFadeSlideIn 0.4s var(--ease) forwards;
+    opacity: 1;
+
+    @media (prefers-reduced-motion: no-preference) {
+      opacity: 0;
+      animation: mobileNavFadeSlideIn 0.4s var(--ease) forwards;
+    }
   }
 }
 
 html[data-theme='dark'] .mobile-nav-overlay {
   background: rgba(20, 18, 16, 0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav-overlay,
+  .article-card,
+  .article-card__image img,
+  .blog-hero__image img,
+  .article-list-item__image img,
+  .article-nav__item,
+  .theme-toggle {
+    transition: none !important;
+  }
+
+  .article-card:hover,
+  .article-card:hover .article-card__image img,
+  .blog-hero__grid:hover .blog-hero__image img,
+  .article-list-item:hover .article-list-item__image img,
+  .article-nav__item:hover,
+  .theme-toggle:hover {
+    transform: none !important;
+  }
 }

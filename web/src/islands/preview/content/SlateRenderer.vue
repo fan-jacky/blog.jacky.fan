@@ -7,6 +7,7 @@ import { createHeadingId, extractTextFromSlate } from '../payloadPost'
 
 const props = defineProps<{
   nodes: SlateNode[]
+  initialHeadingIds?: Map<string, number>
 }>()
 
 const payloadUrl = import.meta.env.PUBLIC_PAYLOAD_URL || ''
@@ -313,7 +314,7 @@ function renderNode(
 }
 
 const renderedNodes = computed(() => {
-  const headingIds = new Map<string, number>()
+  const headingIds = new Map<string, number>(props.initialHeadingIds ?? [])
 
   return (props.nodes ?? []).map((node, index) => renderNode(node, headingIds, index)).filter(Boolean)
 })

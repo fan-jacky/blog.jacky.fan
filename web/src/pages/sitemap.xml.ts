@@ -27,6 +27,7 @@ export const GET: APIRoute = async (context) => {
 
   try {
     posts = await fetchPayloadPosts({
+      all: true,
       depth: 0,
       draft: false,
       onlyPublished: true,

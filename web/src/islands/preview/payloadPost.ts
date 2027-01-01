@@ -5,6 +5,9 @@
 // Nuxt's runtimeConfig object.
 import type { PayloadContentBlock, PayloadTocLink } from '@/types/payload'
 import type { SlateLeaf, SlateNode } from '@/types/slate'
+import { createHeadingId, extractCkHtmlHeadings } from '@/lib/ckHtml'
+
+export { createHeadingId }
 
 function isSlateLeaf(node: SlateNode | SlateLeaf): node is SlateLeaf {
   return typeof (node as SlateLeaf).text === 'string' && !(node as SlateNode).type
@@ -156,22 +159,11 @@ export function formatPayloadDate(value?: string | null) {
   }).format(date)
 }
 
-export function createHeadingId(text: string, duplicates: Map<string, number>) {
-  const base = text
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-') || 'section'
-
-  const count = duplicates.get(base) ?? 0
-  duplicates.set(base, count + 1)
-
-  return count === 0 ? base : `${base}-${count + 1}`
-}
-
-export function extractTableOfContents(nodes: SlateNode[] = []) {
+export function extractTableOfContents(
+  nodes: SlateNode[] = [],
+  duplicates: Map<string, number> = new Map(),
+) {
   const links: PayloadTocLink[] = []
-  const duplicates = new Map<string, number>()
 
   const visit = (node: SlateNode) => {
     const headingLevel = typeof node.type === 'string' && /^h[1-6]$/.test(node.type)
@@ -205,7 +197,17 @@ export function extractTableOfContents(nodes: SlateNode[] = []) {
 }
 
 export function extractContentBlocksTableOfContents(blocks: PayloadContentBlock[] = []) {
-  return blocks
-    .filter(isRichTextBlock)
-    .flatMap((block) => extractTableOfContents(block.body ?? []))
+  const duplicates = new Map<string, number>()
+
+  return blocks.flatMap((block) => {
+    if (isRichTextBlock(block)) {
+      return extractTableOfContents(block.body ?? [], duplicates)
+    }
+
+    if (isCKRichTextBlock(block)) {
+      return extractCkHtmlHeadings(block.body ?? '', duplicates)
+    }
+
+    return []
+  })
 }

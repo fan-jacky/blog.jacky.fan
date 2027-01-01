@@ -35,6 +35,7 @@ const footerLinks = computed<SiteLink[]>(() =>
     : [
         { label: 'GitHub', linkType: 'external', externalUrl: 'https://github.com/redfrogsss' },
         { label: 'Blog', linkType: 'external', externalUrl: 'https://blog.jacky.fan' },
+        { label: 'RSS', linkType: 'internal', internalPath: '/rss.xml' },
         { label: 'Sitemap', linkType: 'internal', internalPath: '/sitemap.xml' },
       ],
 )

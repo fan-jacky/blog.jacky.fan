@@ -14,10 +14,9 @@ import { fetchPayloadPosts, toPayloadPostSummary } from '@/lib/payload'
 // visible as soon as the revalidation hook purges this post's tag.
 const slug = normalizePayloadSlug(Astro.params.slug)
 
-// One fetch of all published posts (depth 1, published only, sorted
+// One paginated fetch of all published posts (depth 1, published only, sorted
 // -publishedDate): the current article plus its neighbours and related posts.
-// Mirrors /blog-api/payload-posts plus /blog-api/payload-post/[slug].
-const posts = slug ? await fetchPayloadPosts({ depth: 1 }) : []
+const posts = slug ? await fetchPayloadPosts({ all: true, depth: 1 }) : []
 
 const post = posts.find((entry) => normalizePayloadSlug(entry.slug) === slug) ?? null
 

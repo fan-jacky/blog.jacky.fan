@@ -98,4 +98,8 @@ export interface PayloadSiteSettings {
 
 export interface PayloadCollectionResponse<T> {
   docs: T[]
+  hasNextPage?: boolean
+  nextPage?: number | null
+  page?: number
+  totalPages?: number
 }

@@ -30,10 +30,12 @@ export function getPayloadConnection(): PayloadConnection {
 }
 
 export interface FetchPayloadPostsOptions {
+    all?: boolean
     depth?: number
     draft?: boolean
     limit?: number
     onlyPublished?: boolean
+    page?: number
     slug?: string
     /** Incoming browser request, used to forward the admin session for drafts. */
     request?: Request
@@ -81,6 +83,10 @@ function buildPostsQuery(options: FetchPayloadPostsOptions = {}) {
 
     if (typeof options.limit === 'number') {
         params.limit = options.limit
+    }
+
+    if (typeof options.page === 'number') {
+        params.page = options.page
     }
 
     if (options.onlyPublished !== false) {
@@ -151,12 +157,41 @@ async function payloadFetch<T>(path: string, params: Record<string, string | num
  * reachable again.
  */
 export async function fetchPayloadPosts(options: FetchPayloadPostsOptions = {}): Promise<PayloadPost[]> {
+    const authHeaders = options.draft ? forwardedAuthHeaders(options.request) : undefined
+
+    if (options.all && !options.slug) {
+        const docs: PayloadPost[] = []
+        const pageSize = options.limit ?? 100
+        let page = 1
+
+        while (true) {
+            const response = await payloadFetch<PayloadCollectionResponse<PayloadPost>>(
+                '/api/posts',
+                buildPostsQuery({ ...options, limit: pageSize, page }),
+                authHeaders,
+            )
+
+            docs.push(...response.docs)
+
+            if (!response.hasNextPage) {
+                break
+            }
+
+            const nextPage = typeof response.nextPage === 'number' && response.nextPage > page
+                ? response.nextPage
+                : page + 1
+            page = nextPage
+        }
+
+        return docs
+    }
+
     const response = await payloadFetch<PayloadCollectionResponse<PayloadPost>>(
         '/api/posts',
         buildPostsQuery(options),
         // Draft reads are authenticated: the CMS accepts PAYLOAD_API_KEY, or the
         // admin's own session forwarded from the preview iframe.
-        options.draft ? forwardedAuthHeaders(options.request) : undefined,
+        authHeaders,
     )
 
     return response.docs

@@ -46,13 +46,18 @@ const ogImageUrl = new URL(
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={ogImageUrl} />
     <script is:inline>
-      // Dark mode bootstrap (ported from NavBar.vue onMounted). Runs before
-      // first paint; same DOM contract: `data-theme` attribute on <html> and
-      // the `theme` key in localStorage, so daisyUI theming keeps working.
-      const storedTheme = localStorage.getItem('theme');
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (storedTheme === 'dark' || (!storedTheme && prefersDark)) {
-        document.documentElement.setAttribute('data-theme', 'dark');
+      // Dark mode bootstrap. Runs before first paint; sets `data-theme="dark"`
+      // on <html> and persists in localStorage when available.
+      try {
+        const storedTheme = localStorage.getItem('theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (storedTheme === 'dark' || (!storedTheme && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch {
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
       }
     </script>
     {gtagId ? (
@@ -75,21 +80,46 @@ const ogImageUrl = new URL(
     </div>
 
     <script>
-      // Dark mode toggle (ported from NavBar.vue toggleTheme). Delegated from
-      // the document so it works for the .theme-toggle button rendered by
-      // NavBar.astro, plus the Ctrl+Shift+D shortcut from the Vue app.
-      function toggleTheme() {
-        const html = document.documentElement;
-        const isDark = html.getAttribute('data-theme') === 'dark';
+      // Dark mode toggle + ARIA state sync + cross-tab storage sync.
+      function isDarkMode(): boolean {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+      }
 
-        if (isDark) {
-          html.removeAttribute('data-theme');
-          localStorage.setItem('theme', 'light');
-        } else {
-          html.setAttribute('data-theme', 'dark');
-          localStorage.setItem('theme', 'dark');
+      function syncThemeButtons(): void {
+        const dark = isDarkMode();
+        const title = dark ? 'Switch to light mode (Alt+Shift+D)' : 'Switch to dark mode (Alt+Shift+D)';
+
+        for (const button of document.querySelectorAll<HTMLButtonElement>('.theme-toggle')) {
+          button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+          button.setAttribute('title', title);
         }
       }
+
+      function applyTheme(dark: boolean, persist: boolean): void {
+        const html = document.documentElement;
+        if (dark) {
+          html.setAttribute('data-theme', 'dark');
+        } else {
+          html.removeAttribute('data-theme');
+        }
+
+        if (persist) {
+          try {
+            localStorage.setItem('theme', dark ? 'dark' : 'light');
+          } catch {
+            // Storage may be disabled; keep theme applied for this session.
+          }
+        }
+
+        syncThemeButtons();
+        window.dispatchEvent(new CustomEvent('themechange', { detail: { dark } }));
+      }
+
+      function toggleTheme(): void {
+        applyTheme(!isDarkMode(), true);
+      }
+
+      syncThemeButtons();
 
       document.addEventListener('click', (event) => {
         if (event.target instanceof Element && event.target.closest('.theme-toggle')) {
@@ -98,32 +128,71 @@ const ogImageUrl = new URL(
       });
 
       document.addEventListener('keydown', (event) => {
-        if (event.ctrlKey && event.shiftKey && event.key === 'D') {
+        if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyD') {
           event.preventDefault();
           toggleTheme();
+        }
+      });
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'theme') {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const nextDark = event.newValue === 'dark' || (!event.newValue && prefersDark);
+          applyTheme(nextDark, false);
         }
       });
     </script>
 
     <script>
-      // Smooth scrolling (ported from plugins/locomotive-scroll.client.ts).
-      // The locomotive-scroll CSS is already imported by global.scss.
-      // Note: locomotive-scroll v5 wraps Lenis — it takes no `el`/`smooth`
-      // top-level options (the Nuxt plugin's were silently ignored), so the
-      // intended lerp goes through lenisOptions. Lenis smooth-scrolls the
-      // document by default.
+      // Smooth scrolling (locomotive-scroll v5 / Lenis). Skipped when the user
+      // prefers reduced motion so native scrolling is never intercepted.
       import LocomotiveScroll from 'locomotive-scroll';
 
-      new LocomotiveScroll({ lenisOptions: { lerp: 0.08 } });
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        new LocomotiveScroll({ lenisOptions: { lerp: 0.08 } });
+      }
     </script>
 
     <script>
-      // Reveal-on-scroll animations (ported from app.vue). Runs on every page
-      // load, which replaces the Vue route-change watcher in an MPA.
-      const targets = Array.from(document.querySelectorAll<HTMLElement>('.reveal, .reveal-stagger'));
+      // Broken-image fallback: hide failed featured images and reveal their
+      // sibling .media-fallback placeholder (handles both late errors and
+      // images that already settled before this module script ran).
+      function activateFallback(img: HTMLImageElement): void {
+        img.hidden = true;
+        const sibling = img.nextElementSibling;
+        if (sibling instanceof HTMLElement && sibling.classList.contains('media-fallback')) {
+          sibling.hidden = false;
+        }
+      }
+
+      document.addEventListener(
+        'error',
+        (event) => {
+          const target = event.target;
+          if (target instanceof HTMLImageElement && target.hasAttribute('data-fallback-img')) {
+            activateFallback(target);
+          }
+        },
+        true,
+      );
+
+      for (const img of document.querySelectorAll<HTMLImageElement>('img[data-fallback-img]')) {
+        if (img.complete && img.naturalWidth === 0) {
+          activateFallback(img);
+        }
+      }
+    </script>
+
+    <script>
+      // Reveal-on-scroll animations (per-card observation with low threshold so
+      // tall grids never stall behind a blank void).
+      const targets = Array.from(
+        document.querySelectorAll<HTMLElement>('.reveal, .reveal-card, .reveal-stagger'),
+      );
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       if (targets.length) {
-        if (!('IntersectionObserver' in window)) {
+        if (prefersReducedMotion || !('IntersectionObserver' in window)) {
           for (const element of targets) {
             element.classList.add('is-visible');
           }
@@ -138,8 +207,8 @@ const ogImageUrl = new URL(
               }
             },
             {
-              threshold: 0.15,
-              rootMargin: '0px 0px -40px 0px',
+              threshold: 0.05,
+              rootMargin: '0px 0px 80px 0px',
             },
           );
 
