@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import type { PayloadSiteSettings, SiteLink } from '@/types/payload'
+import { resolveFooterLink } from '@/lib/footerLinks'
 
 const payloadUrl = import.meta.env.PUBLIC_PAYLOAD_URL || ''
 
@@ -36,13 +37,16 @@ const footerLinks = computed<SiteLink[]>(() =>
         { label: 'GitHub', linkType: 'external', externalUrl: 'https://github.com/redfrogsss' },
         { label: 'Blog', linkType: 'external', externalUrl: 'https://blog.jacky.fan' },
         { label: 'RSS', linkType: 'internal', internalPath: '/rss.xml' },
-        { label: 'Sitemap', linkType: 'internal', internalPath: '/sitemap.xml' },
+        { label: 'Sitemap', linkType: 'internal', internalPath: '/sitemap' },
       ],
 )
 
-function resolveHref(link: SiteLink): string {
-  return link.linkType === 'external' ? (link.externalUrl ?? '#') : (link.internalPath ?? '/')
-}
+const resolvedLinks = computed(() =>
+  footerLinks.value.map((link, index) => ({
+    key: link.id ?? `${link.label}-${index}`,
+    ...resolveFooterLink(link),
+  })),
+)
 </script>
 
 <template>
@@ -50,16 +54,24 @@ function resolveHref(link: SiteLink): string {
     <div class="container site-footer__inner">
       <span class="site-footer__info">{{ copyright }}</span>
       <div class="site-footer__links">
-        <template v-for="link in footerLinks" :key="link.id ?? link.label">
+        <template v-for="link in resolvedLinks" :key="link.key">
+          <button
+            v-if="link.kind === 'rss-popover'"
+            type="button"
+            class="site-footer__link-button"
+            popovertarget="rss-popover"
+          >
+            {{ link.label }}
+          </button>
           <a
-            v-if="link.linkType === 'internal'"
-            :href="resolveHref(link)"
+            v-else-if="link.kind === 'internal'"
+            :href="link.href"
           >
             {{ link.label }}
           </a>
           <a
             v-else
-            :href="resolveHref(link)"
+            :href="link.href"
             target="_blank"
             rel="noopener"
           >
