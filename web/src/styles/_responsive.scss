@@ -100,13 +100,15 @@
     margin-left: 0;
   }
 
-  .sitemap-page__pages {
-    grid-template-columns: 1fr;
+  .sitemap-page__page-row {
+    padding: 1rem 1.25rem;
   }
 
   .sitemap-page__feeds {
     flex-direction: column;
     align-items: flex-start;
+    gap: 1.25rem;
+    padding: 1.5rem;
   }
 }
 

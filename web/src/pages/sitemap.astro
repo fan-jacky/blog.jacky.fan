@@ -154,12 +154,15 @@ function pluralize(count: number, singular: string, plural: string): string {
             <h2 id="sitemap-pages-heading" class="sitemap-page__section-title">Core Pages</h2>
             <div class="sitemap-page__pages">
               {CORE_PAGES.map((page) => (
-                <a href={page.href} class="sitemap-page__page-card">
-                  <div class="sitemap-page__page-top">
-                    <span class="sitemap-page__page-title">{page.title}</span>
-                    <span class="sitemap-page__page-path">{page.href}</span>
+                <a href={page.href} class="sitemap-page__page-row">
+                  <div class="sitemap-page__page-main">
+                    <div class="sitemap-page__page-top">
+                      <span class="sitemap-page__page-title">{page.title}</span>
+                      <span class="sitemap-page__page-path">{page.href}</span>
+                    </div>
+                    <p class="sitemap-page__page-desc">{page.description}</p>
                   </div>
-                  <p class="sitemap-page__page-desc">{page.description}</p>
+                  <span class="sitemap-page__page-arrow" aria-hidden="true">→</span>
                 </a>
               ))}
             </div>
@@ -232,34 +235,23 @@ function pluralize(count: number, singular: string, plural: string): string {
 
           <section class="sitemap-page__feeds reveal" aria-labelledby="sitemap-feeds-heading">
             <div class="sitemap-page__feeds-copy">
-              <h2 id="sitemap-feeds-heading" class="sitemap-page__feeds-title">Machine-Readable Feeds</h2>
+              <h2 id="sitemap-feeds-heading" class="sitemap-page__feeds-title">Follow via RSS</h2>
               <p class="sitemap-page__feeds-desc">
-                For feed readers, crawlers, and automation tools.
+                Subscribe in your favorite feed reader to get new posts as they’re published.
               </p>
             </div>
-            <div class="sitemap-page__feeds-actions">
-              <button
-                type="button"
-                class="sitemap-page__feed-btn"
-                popovertarget="rss-popover"
-              >
-                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="3" cy="13" r="1.5" fill="currentColor" />
-                  <path d="M1 6a9 9 0 019 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-                  <path d="M1 2a13 13 0 0113 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-                </svg>
-                <span>Subscribe via RSS</span>
-              </button>
-              <a
-                href="/sitemap.xml"
-                target="_blank"
-                rel="noopener"
-                class="sitemap-page__feed-link"
-              >
-                <span>XML Sitemap</span>
-                <span class="sitemap-page__feed-path">/sitemap.xml</span>
-              </a>
-            </div>
+            <button
+              type="button"
+              class="sitemap-page__feed-btn"
+              popovertarget="rss-popover"
+            >
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="3" cy="13" r="1.5" fill="currentColor" />
+                <path d="M1 6a9 9 0 019 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                <path d="M1 2a13 13 0 0113 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              <span>Subscribe via RSS</span>
+            </button>
           </section>
         </div>
       </section>

@@ -51,43 +51,60 @@
   }
 
   &__pages {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-  }
-
-  &__page-card {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 1.25rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg-secondary);
+    overflow: hidden;
+  }
+
+  &__page-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.2rem 1.5rem;
+    border-bottom: 1px solid var(--border-soft);
     color: inherit;
     text-decoration: none;
-    transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    transition: background 0.18s var(--ease);
+
+    &:last-child {
+      border-bottom: 0;
+    }
 
     &:hover {
-      border-color: var(--accent);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(31, 29, 26, 0.06);
+      background: var(--bg-tint);
 
       .sitemap-page__page-title {
         color: var(--accent);
+      }
+
+      .sitemap-page__page-arrow {
+        color: var(--accent);
+        transform: translateX(3px);
       }
     }
 
     &:focus-visible {
       outline: 2px solid var(--accent);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
+  }
+
+  &__page-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
   }
 
   &__page-top {
     display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.65rem;
   }
 
   &__page-title {
@@ -100,14 +117,21 @@
   &__page-path {
     color: var(--text-muted);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
   }
 
   &__page-desc {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: 0.9rem;
     line-height: 1.55;
+  }
+
+  &__page-arrow {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 1rem;
+    transition: color 0.18s var(--ease), transform 0.18s var(--ease);
   }
 
   &__topics {
@@ -254,50 +278,46 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1.5rem;
+    gap: 2rem;
     margin-top: 3.5rem;
-    padding: 1.5rem;
+    padding: 1.75rem 2rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg-secondary);
   }
 
+  &__feeds-copy {
+    min-width: 0;
+    max-width: 30rem;
+  }
+
   &__feeds-title {
-    margin: 0 0 0.25rem;
+    margin: 0 0 0.35rem;
     color: var(--text-primary);
-    font-size: 0.95rem;
+    font-size: 1.0625rem;
     font-weight: 600;
   }
 
   &__feeds-desc {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.84rem;
-    line-height: 1.5;
+    font-size: 0.9rem;
+    line-height: 1.6;
   }
 
-  &__feeds-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem;
-    flex-shrink: 0;
-  }
-
-  &__feed-btn,
-  &__feed-link {
+  &__feed-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.55rem 0.95rem;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    padding: 0.65rem 1.15rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: var(--bg-primary);
     color: var(--text-primary);
     font-family: var(--font-sans);
-    font-size: 0.84rem;
-    font-weight: 500;
-    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
     transition: border-color 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
 
@@ -313,26 +333,20 @@
     }
 
     svg {
-      width: 14px;
-      height: 14px;
+      width: 15px;
+      height: 15px;
       color: var(--accent);
       flex-shrink: 0;
     }
   }
-
-  &__feed-path {
-    color: var(--text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-  }
 }
 
-html[data-theme='dark'] .sitemap-page__page-card:hover {
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+html[data-theme='dark'] .sitemap-page__page-row:hover {
+  background: var(--bg-tertiary);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sitemap-page__page-card:hover {
+  .sitemap-page__page-row:hover .sitemap-page__page-arrow {
     transform: none;
   }
 }
