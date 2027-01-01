@@ -15,7 +15,7 @@ changing a route, content block, cache tag, env var, or deployment path.
 
 A personal blog for Jacky FAN:
 
-- Public Astro site: home, article archive, article detail, about, RSS, sitemap.
+- Public Astro site: home, article archive, article detail, about, HTML sitemap, RSS, XML sitemap, `robots.txt`.
 - Payload CMS admin for posts, media, users, and site-wide copy.
 - Draft/live preview from the CMS into the public site.
 - Publish-time cache invalidation, so content changes appear without a rebuild
@@ -245,8 +245,10 @@ build time, so `pnpm --dir web build` does not need a running CMS.
 | `/articles` | `pages/articles/index.astro` | Full published archive (`all: true`); client-side search, topic chips/tag filter, sort, reset synced with URL query params | `posts`, `site-settings` |
 | `/articles/<slug>` | `pages/articles/[...slug].astro` | Post, rendered TOC (`richText` + `ckRichText`), clickable tag pills, author card, related posts, prev/next | `posts`, `site-settings`, `post:<slug>` |
 | `/about` | `pages/about.astro` | `about.body` through `SlateRenderer` | `about`, `site-settings` |
+| `/sitemap` | `pages/sitemap.astro` | Editorial HTML sitemap: core pages, topics with counts, published articles grouped by year, machine feeds card | `posts`, `site-settings` |
 | `/rss.xml` | `pages/rss.xml.ts` | Hand-built RSS 2.0, latest published posts | `posts`, `site-settings` |
-| `/sitemap.xml` | `pages/sitemap.xml.ts` | Home + article URLs | `posts`, `site-settings` |
+| `/sitemap.xml` | `pages/sitemap.xml.ts` | Indexable HTML routes (`/`, `/articles`, `/about`, `/sitemap`) + published article URLs | `posts`, `site-settings` |
+| `/robots.txt` | `public/robots.txt` | Static crawler policy disallowing admin/internal routes and advertising `https://blog.jacky.fan/sitemap.xml` | static asset |
 | `/cms-preview/<slug>` | `pages/cms-preview/[slug].astro` | Draft/live preview, Vue island, `noindex,nofollow` | never cached |
 | `/404` | `pages/404.astro` | Not-found shell | n/a |
 
@@ -269,7 +271,7 @@ unreachable (the page still returns a valid document).
 | `layouts/Base.astro` | `<head>`, OG/Twitter image, `<link rel="alternate" type="application/rss+xml">` and `<link rel="sitemap">` auto-discovery tags, fonts, dark-mode bootstrap, theme toggle (`Alt+Shift+D`, `aria-pressed`, cross-tab sync), reduced-motion-gated Lenis/locomotive smooth scroll, per-card reveal observer, broken-image fallback handler, skip link, shared `<RssPopover />`, gtag |
 | `shared/RssPopover.astro` | Shared native `popover="auto"` (`#rss-popover`) subscribe panel mounted once in `Base.astro`: canonical feed URL input, one-click Copy URL with inline confirmation and `aria-live="polite"` status, Feedly/Inoreader/raw XML links, About Feeds link, progressive `@oddbird/popover-polyfill` fallback |
 | `shared/NavBar.astro` | CMS nav links, active state, theme toggle, keyboard-accessible mobile dialog overlay (`Escape`, focus trap, focus return) |
-| `shared/Footer.astro` | CMS copyright and links (default fallback includes `/rss.xml`) |
+| `shared/Footer.astro` | CMS copyright and links via `web/src/lib/footerLinks.ts` (links targeting `/rss.xml` render as `popovertarget="rss-popover"` buttons; links targeting `/sitemap.xml` normalize to `/sitemap`; default fallback includes RSS and `/sitemap`) |
 | `article/Document.astro` | Hero (with media fallback), header/meta with clickable tag pills, 740px reading column + responsive TOC rail, content blocks, author card (with RSS `popovertarget="rss-popover"` trigger), related posts |
 | `article/Navigator.astro` | Previous / next article |
 | `article/TableOfContent.astro` | Rendered Table of Contents from `richText` + `ckRichText` headings (sticky desktop rail + collapsible mobile `<details>` + scroll-spy) |
@@ -295,8 +297,10 @@ the Astro components for draft preview:
 
 Any new content block or rendering rule must be implemented in **both** the
 Astro renderer and the preview island. Because `/cms-preview/[slug].astro`
-renders inside `Base.astro`, preview components (`Document.vue` author card)
-invoke the shared `#rss-popover` natively via `popovertarget="rss-popover"`.
+renders inside `Base.astro`, preview components (`Document.vue` author card and
+`Footer.vue`) invoke the shared `#rss-popover` natively via
+`popovertarget="rss-popover"`, and `Footer.vue` shares `web/src/lib/footerLinks.ts`
+with `Footer.astro` to normalize `/rss.xml` and `/sitemap.xml` footer links.
 
 ### 5.5 Data layer
 
@@ -309,7 +313,7 @@ invoke the shared `#rss-popover` natively via `popovertarget="rss-popover"`.
   `sort -publishedDate`, `where[status][equals]=published` unless
   `onlyPublished: false`; `slug` forces `limit: 1`; `all: true` iterates
   Payload pagination (`limit: 100` while `hasNextPage`) so `/articles`,
-  `/articles/<slug>`, `/rss.xml`, and `/sitemap.xml` never truncate at
+  `/articles/<slug>`, `/sitemap`, `/rss.xml`, and `/sitemap.xml` never truncate at
   Payload's 10-post default.
 - `fetchPayloadPostBySlug`, `fetchPayloadAbout`, `fetchPayloadSiteSettings`.
 - An unreachable CMS **throws** rather than returning empty data, so a failed
@@ -328,7 +332,7 @@ invoke the shared `#rss-popover` natively via `popovertarget="rss-popover"`.
 
 ### 5.6 Styling
 
-- SCSS partials imported in order by `web/src/styles/global.scss` (including `_rss-popover.scss` with progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, centered/mobile bottom-sheet fallback, and reduced-motion-gated `@starting-style` transitions).
+- SCSS partials imported in order by `web/src/styles/global.scss` (including `_sitemap.scss` for `/sitemap` and `_rss-popover.scss` with progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, centered/mobile bottom-sheet fallback, and reduced-motion-gated `@starting-style` transitions).
 - Design tokens in `_tokens.scss` (`--bg-*`, `--bg-code`, `--border-code`, `--text-*`, `--accent`, radii,
   fonts, easing) with `color-scheme: light` / `dark`; dark theme via `html[data-theme='dark']`
   keeps `.site-section--dark` on an elevated dark surface and prose `<pre>` on `--bg-code`.
