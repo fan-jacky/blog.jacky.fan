@@ -38,6 +38,9 @@ export const GET: APIRoute = async (context) => {
 
   const entries = [
     { url: '/', changefreq: 'weekly' },
+    { url: '/articles', changefreq: 'weekly' },
+    { url: '/about', changefreq: 'monthly' },
+    { url: '/sitemap', changefreq: 'weekly' },
     ...posts.map((post) => ({ url: `/articles/${post.slug}`, changefreq: 'monthly' })),
   ]
 

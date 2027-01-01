@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /preview/
+Disallow: /cms-preview/
+Disallow: /blog-api/
+
+Sitemap: https://blog.jacky.fan/sitemap.xml
