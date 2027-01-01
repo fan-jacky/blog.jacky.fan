@@ -266,10 +266,11 @@ unreachable (the page still returns a valid document).
 
 | Component | Responsibility |
 |-----------|----------------|
-| `layouts/Base.astro` | `<head>`, OG/Twitter image, fonts, dark-mode bootstrap, theme toggle (`Alt+Shift+D`, `aria-pressed`, cross-tab sync), reduced-motion-gated Lenis/locomotive smooth scroll, per-card reveal observer, broken-image fallback handler, skip link, gtag |
+| `layouts/Base.astro` | `<head>`, OG/Twitter image, `<link rel="alternate" type="application/rss+xml">` and `<link rel="sitemap">` auto-discovery tags, fonts, dark-mode bootstrap, theme toggle (`Alt+Shift+D`, `aria-pressed`, cross-tab sync), reduced-motion-gated Lenis/locomotive smooth scroll, per-card reveal observer, broken-image fallback handler, skip link, shared `<RssPopover />`, gtag |
+| `shared/RssPopover.astro` | Shared native `popover="auto"` (`#rss-popover`) subscribe panel mounted once in `Base.astro`: canonical feed URL input, one-click Copy URL with inline confirmation and `aria-live="polite"` status, Feedly/Inoreader/raw XML links, About Feeds link, progressive `@oddbird/popover-polyfill` fallback |
 | `shared/NavBar.astro` | CMS nav links, active state, theme toggle, keyboard-accessible mobile dialog overlay (`Escape`, focus trap, focus return) |
 | `shared/Footer.astro` | CMS copyright and links (default fallback includes `/rss.xml`) |
-| `article/Document.astro` | Hero (with media fallback), header/meta with clickable tag pills, 740px reading column + responsive TOC rail, content blocks, author card, related posts |
+| `article/Document.astro` | Hero (with media fallback), header/meta with clickable tag pills, 740px reading column + responsive TOC rail, content blocks, author card (with RSS `popovertarget="rss-popover"` trigger), related posts |
 | `article/Navigator.astro` | Previous / next article |
 | `article/TableOfContent.astro` | Rendered Table of Contents from `richText` + `ckRichText` headings (sticky desktop rail + collapsible mobile `<details>` + scroll-spy) |
 | `content/ContentBlocksRenderer.astro` | Dispatches block types; sanitizes CKEditor HTML |
@@ -293,7 +294,9 @@ the Astro components for draft preview:
   read-time, tags, TOC, media, or block logic.
 
 Any new content block or rendering rule must be implemented in **both** the
-Astro renderer and the preview island.
+Astro renderer and the preview island. Because `/cms-preview/[slug].astro`
+renders inside `Base.astro`, preview components (`Document.vue` author card)
+invoke the shared `#rss-popover` natively via `popovertarget="rss-popover"`.
 
 ### 5.5 Data layer
 
@@ -325,7 +328,7 @@ Astro renderer and the preview island.
 
 ### 5.6 Styling
 
-- SCSS partials imported in order by `web/src/styles/global.scss`.
+- SCSS partials imported in order by `web/src/styles/global.scss` (including `_rss-popover.scss` with progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, centered/mobile bottom-sheet fallback, and reduced-motion-gated `@starting-style` transitions).
 - Design tokens in `_tokens.scss` (`--bg-*`, `--bg-code`, `--border-code`, `--text-*`, `--accent`, radii,
   fonts, easing) with `color-scheme: light` / `dark`; dark theme via `html[data-theme='dark']`
   keeps `.site-section--dark` on an elevated dark surface and prose `<pre>` on `--bg-code`.
