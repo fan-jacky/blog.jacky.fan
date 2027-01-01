@@ -9,7 +9,7 @@
 }
 
 .rss-popover[popover] {
-  width: min(380px, calc(100vw - 2rem));
+  width: min(416px, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
   padding: 1.25rem;
   border: 1px solid var(--border);
@@ -197,12 +197,12 @@ html[data-theme='dark'] .rss-popover[popover] {
   &__input {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0.45rem 0.6rem;
+    padding: 0.45rem 0.55rem;
     border: 0;
     background: transparent;
     color: var(--text-primary);
     font-family: var(--font-mono);
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     line-height: 1.4;
     outline: none;
   }
