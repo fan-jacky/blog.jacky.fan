@@ -20,13 +20,45 @@
   box-shadow:
     0 20px 50px rgba(31, 29, 26, 0.14),
     0 4px 14px rgba(31, 29, 26, 0.06);
-
-  &:is(:popover-open, .\:popover-open) {
-    display: block;
-  }
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
 
   &::backdrop {
-    background: transparent;
+    background-color: rgba(20, 18, 16, 0);
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.26s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.rss-popover[popover]:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+.rss-popover[popover]:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rss-popover[popover] {
+    transform: translateY(10px) scale(0.96);
+    transform-origin: bottom right;
+  }
+
+  .rss-popover[popover]:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(10px) scale(0.96);
+    }
   }
 }
 
@@ -49,9 +81,14 @@ html[data-theme='dark'] .rss-popover[popover] {
 }
 
 @supports not (position-area: block-end) {
-  .rss-popover[popover]::backdrop {
-    background: rgba(20, 18, 16, 0.32);
+  .rss-popover[popover]:is(:popover-open, .\:popover-open):where(:not([data-closing]))::backdrop {
+    background-color: rgba(20, 18, 16, 0.32);
     backdrop-filter: blur(2px);
+
+    @starting-style {
+      background-color: rgba(20, 18, 16, 0);
+      backdrop-filter: blur(0px);
+    }
   }
 }
 
@@ -67,35 +104,38 @@ html[data-theme='dark'] .rss-popover[popover] {
     border-bottom: 0;
     border-left: 0;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    transform-origin: bottom center;
+  }
 
-    &::backdrop {
-      background: rgba(20, 18, 16, 0.42);
-      backdrop-filter: blur(2px);
+  .rss-popover[popover]:is(:popover-open, .\:popover-open):where(:not([data-closing]))::backdrop {
+    background-color: rgba(20, 18, 16, 0.42);
+    backdrop-filter: blur(2px);
+
+    @starting-style {
+      background-color: rgba(20, 18, 16, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rss-popover[popover] {
+      transform: translateY(24px);
+    }
+
+    .rss-popover[popover]:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+      transform: translateY(0);
+
+      @starting-style {
+        transform: translateY(24px);
+      }
     }
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .rss-popover[popover] {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-    transition:
-      opacity 0.18s var(--ease-out),
-      transform 0.2s var(--ease-out),
-      overlay 0.2s allow-discrete,
-      display 0.2s allow-discrete;
-  }
-
-  .rss-popover[popover]:is(:popover-open, .\:popover-open) {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  @starting-style {
-    .rss-popover[popover]:is(:popover-open, .\:popover-open) {
-      opacity: 0;
-      transform: translateY(6px) scale(0.98);
-    }
+@media (prefers-reduced-motion: reduce) {
+  .rss-popover[popover],
+  .rss-popover[popover]::backdrop {
+    transition-duration: 0s;
   }
 }
 
