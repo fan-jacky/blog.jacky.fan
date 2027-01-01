@@ -84,6 +84,22 @@ export interface SiteLink {
   externalUrl?: string | null
 }
 
+export interface RssPopoverLink {
+  id?: string | null
+  label: string
+  url: string
+}
+
+export interface PayloadRssPopoverSettings {
+  title?: string | null
+  description?: string | null
+  feedUrl?: string | null
+  readerLinks?: RssPopoverLink[] | null
+  footerText?: string | null
+  learnMoreLabel?: string | null
+  learnMoreUrl?: string | null
+}
+
 export interface PayloadSiteSettings {
   navLinks?: SiteLink[] | null
   footerCopyright?: string | null
@@ -94,6 +110,7 @@ export interface PayloadSiteSettings {
     linkText?: string | null
     linkUrl?: string | null
   } | null
+  rssPopover?: PayloadRssPopoverSettings | null
 }
 
 export interface PayloadCollectionResponse<T> {

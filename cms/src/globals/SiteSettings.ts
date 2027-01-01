@@ -139,6 +139,81 @@ const SiteSettings: GlobalConfig = {
         },
       ],
     },
+    {
+      name: 'rssPopover',
+      type: 'group',
+      label: 'RSS Subscribe Popover',
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+          label: 'Heading',
+          defaultValue: 'Subscribe via RSS',
+        },
+        {
+          name: 'description',
+          type: 'textarea',
+          label: 'Description',
+          defaultValue: 'Paste this feed URL into any RSS reader to follow new articles automatically.',
+        },
+        {
+          name: 'feedUrl',
+          type: 'text',
+          label: 'Feed URL',
+          defaultValue: 'https://blog.jacky.fan/rss.xml',
+          admin: {
+            description: 'Canonical RSS feed URL shown in the copy input.',
+          },
+        },
+        {
+          name: 'readerLinks',
+          type: 'array',
+          label: 'Quick-Open Links',
+          labels: {
+            singular: 'Link',
+            plural: 'Links',
+          },
+          admin: {
+            description: 'Leave empty to use the default Feedly, Inoreader, and Raw XML links.',
+          },
+          fields: [
+            {
+              name: 'label',
+              type: 'text',
+              label: 'Label',
+              required: true,
+            },
+            {
+              name: 'url',
+              type: 'text',
+              label: 'URL',
+              required: true,
+              admin: {
+                description: 'Absolute https:// URL or site-relative path (e.g. /rss.xml).',
+              },
+            },
+          ],
+        },
+        {
+          name: 'footerText',
+          type: 'text',
+          label: 'Footer Helper Text',
+          defaultValue: 'New to RSS?',
+        },
+        {
+          name: 'learnMoreLabel',
+          type: 'text',
+          label: 'Learn More Link Label',
+          defaultValue: 'Learn how feeds work →',
+        },
+        {
+          name: 'learnMoreUrl',
+          type: 'text',
+          label: 'Learn More Link URL',
+          defaultValue: 'https://aboutfeeds.com',
+        },
+      ],
+    },
   ],
 }
 
