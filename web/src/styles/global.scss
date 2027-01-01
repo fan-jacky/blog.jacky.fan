@@ -46,5 +46,8 @@
 // Reusable components (preview banner, modal, code block)
 @use 'components';
 
+// RSS subscribe popover
+@use 'rss-popover';
+
 // Responsive media queries
 @use 'responsive';
