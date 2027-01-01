@@ -68,6 +68,7 @@ New frontend endpoints **must** go under `web/src/pages/blog-api/`.
 .
 ├── AGENTS.md                  # local dev workflow + agent rules
 ├── SPEC.md                    # this file
+├── openspec/                  # OpenSpec config, baseline specs, and changes
 ├── deploy-instruction.md      # Docker deployment guide
 ├── Caddyfile                  # production single-origin routing
 ├── docker-compose.yml         # mongodb + cms + web + proxy
