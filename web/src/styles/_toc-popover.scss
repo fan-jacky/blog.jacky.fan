@@ -10,10 +10,12 @@
 
 .article-toc-trigger {
   position: fixed;
-  right: calc(1.5rem + env(safe-area-inset-right, 0px));
+  inset-inline: 0;
   bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   z-index: 90;
   display: inline-flex;
+  width: fit-content;
+  margin-inline: auto;
   align-items: center;
   gap: 0.55rem;
   max-width: calc(100vw - 3rem);
@@ -144,7 +146,7 @@ body:has(.preview-banner:not([hidden])) .article-toc-trigger {
 @media (prefers-reduced-motion: no-preference) {
   .article-toc-popover[popover] {
     transform: translateY(10px) scale(0.96);
-    transform-origin: bottom right;
+    transform-origin: bottom center;
   }
 
   .article-toc-popover[popover]:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
@@ -160,8 +162,9 @@ body:has(.preview-banner:not([hidden])) .article-toc-trigger {
   @supports (position-area: block-end) {
     .article-toc-popover[popover] {
       inset: auto;
-      margin: 0.75rem 0;
-      position-area: block-start span-inline-start;
+      margin: 0.75rem auto;
+      position-area: block-start span-all;
+      justify-self: anchor-center;
       position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
   }
@@ -169,8 +172,8 @@ body:has(.preview-banner:not([hidden])) .article-toc-trigger {
   @supports not (position-area: block-end) {
     .article-toc-popover[popover] {
       position: fixed;
-      inset: auto 1.5rem 5.25rem auto;
-      margin: 0;
+      inset: auto 0 5.25rem 0;
+      margin: 0 auto;
     }
 
     body:has(.preview-banner:not([hidden])) .article-toc-popover[popover] {
@@ -181,7 +184,6 @@ body:has(.preview-banner:not([hidden])) .article-toc-trigger {
 
 @media (max-width: 640px) {
   .article-toc-trigger {
-    right: calc(1rem + env(safe-area-inset-right, 0px));
     bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 2rem);
     padding: 0.55rem 0.85rem;
