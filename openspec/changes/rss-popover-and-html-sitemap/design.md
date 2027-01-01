@@ -20,7 +20,7 @@ Current frontend architecture constraints that shape this design:
 - Expose standard `<head>` auto-discovery link tags and `robots.txt` for feed readers and search crawlers, and include all indexable routes in `/sitemap.xml`.
 
 **Non-Goals:**
-- No CMS schema, collection, global, or revalidation hook modifications (`cms/` stays untouched).
+- No CMS `posts`/`media`/`users` collection or revalidation hook modifications (`cms/src/hooks/` stays untouched).
 - No client-side XSLT or `Accept`-header content negotiation on `/rss.xml` or `/sitemap.xml`.
 - No new `/blog-api/*` endpoints, no new cache tags, no proxy routing changes, and no new environment variables.
 
@@ -40,14 +40,14 @@ Current frontend architecture constraints that shape this design:
 - **Decision**: Anchor `#rss-popover` to whichever `popovertarget` button invoked it using CSS Anchor Positioning gated strictly inside `@supports (position-area: block-end)`:
   - Inside `@supports (position-area: block-end)`: set `inset: auto; margin: 0.75rem 0; position-area: block-start span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;` so footer triggers naturally open upward and author-card triggers flip cleanly at viewport edges.
   - Inside `@supports not (position-area: block-end)` (e.g. Firefox) and on narrow mobile viewports (`@media (max-width: 640px)`): render `#rss-popover` as a centered floating card (desktop) or fixed bottom sheet (mobile) with a subtle translucent `::backdrop`.
-  - Gate `@starting-style` and `transition-behavior: allow-discrete` enter/exit transitions inside `@media (prefers-reduced-motion: no-preference)`.
+  - Gate entry/exit motion using separate `transition-property: opacity, transform, display, overlay`, `transition-duration: 0.26s`, `transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1)`, and `transition-behavior: allow-discrete` (never inside `transition` shorthand), paired with `@starting-style` and `:where(:not([data-closing]))` + JS close-button fallback for Safari/Firefox top-layer exits, and `transition-duration: 0s` under `@media (prefers-reduced-motion: reduce)`.
   - For pre-Baseline browsers lacking `popover` (`!Object.hasOwn(HTMLElement.prototype, 'popover')`), conditionally lazy-load `@oddbird/popover-polyfill` via dynamic `import('@oddbird/popover-polyfill')` (code-split by Vite so modern browsers download zero polyfill bytes), combine `:is(:popover-open, .\:popover-open)` in CSS, and hide un-opened popovers under `@supports not selector(:popover-open)`.
 - **Rationale**: Keeps zero polyfill runtime overhead on modern browsers, avoids stranding the popover at `(0, 0)` in browsers without anchor positioning, and follows `modern-web-guidance` fallback discipline.
 - **Alternatives considered**:
   - *Shipping `@oddbird/css-anchor-positioning` or Floating UI*: Adds runtime positioning JS and requires explicit unique `anchor-name` pairs per trigger; unnecessary since a centered card / mobile bottom sheet is an equally polished fallback in Firefox.
 
-### 3. Popover content, visual design, and clipboard UX
-- **Decision**: Structure `#rss-popover` with four crisp editorial layers styled with `_tokens.scss` tokens (`--bg-primary`, `--bg-secondary`, `--border`, `--accent`, `--accent-light`, `--radius-lg`, `--font-sans`, `--font-mono`):
+### 3. Popover content, CMS configurability, visual design, and clipboard UX
+- **Decision**: Add an `rssPopover` group to `cms/src/globals/SiteSettings.ts` (`title`, `description`, `feedUrl`, `readerLinks[]`, `footerText`, `learnMoreLabel`, `learnMoreUrl`) and read it in `RssPopover.astro` (wrapped in `try/catch` with built-in defaults so standalone `/404` renders remain resilient, and sanitizing every CMS URL to `https:`, `http:`, or site-relative `/...` paths). Existing `revalidateSiteSettingsAfterChange` purges `site-settings` immediately on save. Structure `#rss-popover` with four crisp editorial layers styled with `_tokens.scss` tokens (`--bg-primary`, `--bg-secondary`, `--border`, `--accent`, `--accent-light`, `--radius-lg`, `--font-sans`, `--font-mono`):
   1. **Header**: Small RSS icon badge + `<h2 id="rss-popover-title">Subscribe via RSS</h2>` + close button (`popovertarget="rss-popover" popovertargetaction="hide"`, `aria-label="Close RSS popover"`).
   2. **Copy URL field**: Short 1-line helper text + a joined pill/field group containing `<input type="text" readonly value="https://blog.jacky.fan/rss.xml" aria-label="RSS feed URL">` (clicking selects the full URL) and a primary `--accent` **Copy** button. Clicking **Copy** writes the URL via `navigator.clipboard.writeText(...)` (with `input.select()` fallback), toggles `data-copied="true"` for 2 seconds with a checkmark icon + `"Copied"` label, and announces `"RSS feed URL copied to clipboard"` via an `aria-live="polite"` visually hidden status region.
   3. **Quick actions**: Compact row of external action chips for **Feedly** (`https://feedly.com/i/subscription/feed/https%3A%2F%2Fblog.jacky.fan%2Frss.xml`), **Inoreader** (`https://www.inoreader.com/?add_feed=https%3A%2F%2Fblog.jacky.fan%2Frss.xml`), and **Raw XML** (`/rss.xml`), each with `target="_blank" rel="noopener noreferrer"`.
@@ -67,10 +67,10 @@ Current frontend architecture constraints that shape this design:
   - Declare `Astro.cache.set({ ...PAGE_CACHE, tags: [CACHE_TAGS.posts, CACHE_TAGS.siteSettings] })`.
   - Fetch all published posts via `fetchPayloadPosts({ all: true, depth: 0, draft: false, onlyPublished: true })`. Let CMS errors propagate (matching all other HTML routes so failures are never cached).
   - Derive three human-scannable sections plus a discreet feeds card:
-    1. **Core Pages**: `/` (Home), `/articles` (All Articles), `/about` (About) with concise descriptions.
+    1. **Core Pages**: Stacked full-width editorial rows inside a single bordered list for `/` (Home), `/articles` (All Articles), and `/about` (About) with concise descriptions and a hover arrow.
     2. **Topics**: Unique tags parsed via `parsePayloadTags` (deduplicated case-insensitively while preserving first-seen display casing), sorted alphabetically with article counts, linking to `/articles?tag=<encodeURIComponent(tag)>`.
     3. **Articles by Year**: Published posts grouped by `new Date(post.publishedDate).getUTCFullYear()` descending (with a trailing `Undated` group if any post lacks a valid date), rendering formatted date (`MMM DD`), article title link (`/articles/<slug>`), and primary tag pill.
-    4. **Machine-Readable Feeds**: Compact bottom strip linking to `/sitemap.xml` (`target="_blank" rel="noopener"`) and an RSS subscribe button (`popovertarget="rss-popover"`).
+    4. **Follow via RSS callout**: Spacious bottom panel with human-friendly copy ("Follow via RSS" / "Subscribe in your favorite feed reader to get new posts as they’re published.") and a single `Subscribe via RSS` button (`popovertarget="rss-popover"`), omitting any raw XML sitemap button from human UI.
   - Update `web/src/pages/sitemap.xml.ts` static entries to include `/`, `/articles`, `/about`, and `/sitemap` alongside all `/articles/<slug>` URLs, while keeping its graceful CMS fallback intact.
   - Add `<link rel="alternate" type="application/rss+xml" title="Jacky FAN's Blog — RSS Feed" href="/rss.xml" />` and `<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />` in `web/src/layouts/Base.astro`.
   - Add static `web/public/robots.txt`:

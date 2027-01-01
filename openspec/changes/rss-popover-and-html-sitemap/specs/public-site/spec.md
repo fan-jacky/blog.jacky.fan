@@ -16,7 +16,7 @@ The Astro site MUST serve `/`, `/articles`, `/articles/<slug>`, `/about`, `/site
 ## ADDED Requirements
 
 ### Requirement: RSS subscribe popover interaction
-Frontend RSS controls—including footer links resolving to `/rss.xml` and the article author card RSS control—MUST open an interactive subscribe popover instead of navigating directly to raw XML, offering the canonical feed URL (`https://blog.jacky.fan/rss.xml`) with one-click copy confirmation, web reader shortcuts, an About Feeds link, a raw XML escape-hatch link, and Escape/outside-click light-dismiss.
+Frontend RSS controls—including footer links resolving to `/rss.xml` and the article author card RSS control—MUST open an interactive subscribe popover with smooth top-layer entry/exit transitions instead of navigating directly to raw XML, rendering CMS-configurable copy, feed URL, quick-open links, and learn-more link from `SiteSettings.rssPopover` (with safe URL validation and built-in defaults), one-click copy confirmation, and Escape/outside-click light-dismiss.
 
 #### Scenario: Visitor activates RSS from the footer or article author card
 - **WHEN** a visitor clicks or activates via keyboard the RSS control in the site footer (whether from CMS `SiteSettings.footerLinks` or fallback links) or in an article's author card
@@ -34,12 +34,16 @@ Frontend RSS controls—including footer links resolving to `/rss.xml` and the a
 - **WHEN** dark mode or `prefers-reduced-motion: reduce` is active and the visitor opens the RSS popover
 - **THEN** the popover renders with theme-appropriate contrast tokens and disables entry/exit motion transitions when reduced motion is preferred
 
+#### Scenario: Popover reflects CMS SiteSettings configuration with safe URL validation
+- **WHEN** an editor customizes `SiteSettings.rssPopover` (heading, description, feed URL, quick-open links, or learn-more link) in Payload CMS
+- **THEN** the RSS popover renders the configured copy and sanitized `http(s)` or site-relative links on public pages after revalidation, falling back to default copy and links when fields are omitted
+
 ### Requirement: Human-readable HTML sitemap page
-The Astro site MUST serve an editorial HTML sitemap at `/sitemap` presenting main site pages (`/`, `/articles`, `/about`), topics extracted from all published posts with post counts linking to `/articles?tag=<tag>`, all published articles grouped chronologically by publication year, and a compact machine-readable feeds section (`/sitemap.xml` and an RSS popover trigger).
+The Astro site MUST serve an editorial HTML sitemap at `/sitemap` presenting core site pages (`/`, `/articles`, `/about`) in an uncluttered stacked list, topics extracted from all published posts with post counts linking to `/articles?tag=<tag>`, all published articles grouped chronologically by publication year, and a human-friendly RSS callout triggering `#rss-popover` (without exposing a raw XML sitemap button in the human UI).
 
 #### Scenario: Visitor loads the HTML sitemap page
 - **WHEN** a visitor requests `/sitemap` while Payload CMS is reachable
-- **THEN** Astro fetches all published posts without truncating at Payload's 10-post default and renders main pages, sorted topics with counts, published articles grouped newest-year first, and links to machine-readable feeds
+- **THEN** Astro fetches all published posts without truncating at Payload's 10-post default and renders stacked core pages, sorted topics with counts, published articles grouped newest-year first, and a "Follow via RSS" callout that opens `#rss-popover`
 
 #### Scenario: Footer Sitemap link routes humans to `/sitemap`
 - **WHEN** a visitor activates the `Sitemap` link in the site footer—whether rendered from default fallback links or from CMS `SiteSettings.footerLinks` configured with `/sitemap.xml`

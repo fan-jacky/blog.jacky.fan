@@ -189,7 +189,7 @@ Notes:
 | Global | Slug | Fields |
 |--------|------|--------|
 | About Page | `about` | `body` (Slate rich text, required) |
-| Site Settings | `site_settings` | `navLinks[]`, `footerCopyright`, `footerLinks[]`, `homeAbout { title, body, linkText, linkUrl }` |
+| Site Settings | `site_settings` | `navLinks[]`, `footerCopyright`, `footerLinks[]`, `homeAbout { title, body, linkText, linkUrl }`, `rssPopover { title, description, feedUrl, readerLinks[], footerText, learnMoreLabel, learnMoreUrl }` |
 
 Links use `linkType` (`internal` \| `external`) plus `internalPath` or
 `externalUrl`. Nav and footer have hard-coded fallbacks in the Astro components
@@ -245,7 +245,7 @@ build time, so `pnpm --dir web build` does not need a running CMS.
 | `/articles` | `pages/articles/index.astro` | Full published archive (`all: true`); client-side search, topic chips/tag filter, sort, reset synced with URL query params | `posts`, `site-settings` |
 | `/articles/<slug>` | `pages/articles/[...slug].astro` | Post, rendered TOC (`richText` + `ckRichText`), clickable tag pills, author card, related posts, prev/next | `posts`, `site-settings`, `post:<slug>` |
 | `/about` | `pages/about.astro` | `about.body` through `SlateRenderer` | `about`, `site-settings` |
-| `/sitemap` | `pages/sitemap.astro` | Editorial HTML sitemap: core pages, topics with counts, published articles grouped by year, machine feeds card | `posts`, `site-settings` |
+| `/sitemap` | `pages/sitemap.astro` | Editorial HTML sitemap: core pages list, topics with counts, published articles grouped by year, Follow via RSS callout | `posts`, `site-settings` |
 | `/rss.xml` | `pages/rss.xml.ts` | Hand-built RSS 2.0, latest published posts | `posts`, `site-settings` |
 | `/sitemap.xml` | `pages/sitemap.xml.ts` | Indexable HTML routes (`/`, `/articles`, `/about`, `/sitemap`) + published article URLs | `posts`, `site-settings` |
 | `/robots.txt` | `public/robots.txt` | Static crawler policy disallowing admin/internal routes and advertising `https://blog.jacky.fan/sitemap.xml` | static asset |
@@ -269,7 +269,7 @@ unreachable (the page still returns a valid document).
 | Component | Responsibility |
 |-----------|----------------|
 | `layouts/Base.astro` | `<head>`, OG/Twitter image, `<link rel="alternate" type="application/rss+xml">` and `<link rel="sitemap">` auto-discovery tags, fonts, dark-mode bootstrap, theme toggle (`Alt+Shift+D`, `aria-pressed`, cross-tab sync), reduced-motion-gated Lenis/locomotive smooth scroll, per-card reveal observer, broken-image fallback handler, skip link, shared `<RssPopover />`, gtag |
-| `shared/RssPopover.astro` | Shared native `popover="auto"` (`#rss-popover`) subscribe panel mounted once in `Base.astro`: canonical feed URL input, one-click Copy URL with inline confirmation and `aria-live="polite"` status, Feedly/Inoreader/raw XML links, About Feeds link, progressive `@oddbird/popover-polyfill` fallback |
+| `shared/RssPopover.astro` | Shared native `popover="auto"` (`#rss-popover`) subscribe panel mounted once in `Base.astro`: CMS-configurable heading, description, feed URL, quick-open reader links (URL-sanitized), and footer learn-more link via `SiteSettings.rssPopover` (with defaults); one-click Copy URL with inline confirmation and `aria-live="polite"` status; smooth top-layer entry/exit transitions (`transition-behavior: allow-discrete`, `@starting-style`, plus `data-closing` fallback) and progressive `@oddbird/popover-polyfill` fallback |
 | `shared/NavBar.astro` | CMS nav links, active state, theme toggle, keyboard-accessible mobile dialog overlay (`Escape`, focus trap, focus return) |
 | `shared/Footer.astro` | CMS copyright and links via `web/src/lib/footerLinks.ts` (links targeting `/rss.xml` render as `popovertarget="rss-popover"` buttons; links targeting `/sitemap.xml` normalize to `/sitemap`; default fallback includes RSS and `/sitemap`) |
 | `article/Document.astro` | Hero (with media fallback), header/meta with clickable tag pills, 740px reading column + responsive TOC rail, content blocks, author card (with RSS `popovertarget="rss-popover"` trigger), related posts |
@@ -332,7 +332,7 @@ with `Footer.astro` to normalize `/rss.xml` and `/sitemap.xml` footer links.
 
 ### 5.6 Styling
 
-- SCSS partials imported in order by `web/src/styles/global.scss` (including `_sitemap.scss` for `/sitemap` and `_rss-popover.scss` with progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, centered/mobile bottom-sheet fallback, and reduced-motion-gated `@starting-style` transitions).
+- SCSS partials imported in order by `web/src/styles/global.scss` (including `_sitemap.scss` for `/sitemap` and `_rss-popover.scss` with progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, centered/mobile bottom-sheet fallback, and top-layer entry/exit transitions using `transition-behavior: allow-discrete`, `overlay`, `@starting-style`, and reduced-motion guards).
 - Design tokens in `_tokens.scss` (`--bg-*`, `--bg-code`, `--border-code`, `--text-*`, `--accent`, radii,
   fonts, easing) with `color-scheme: light` / `dark`; dark theme via `html[data-theme='dark']`
   keeps `.site-section--dark` on an elevated dark surface and prose `<pre>` on `--bg-code`.

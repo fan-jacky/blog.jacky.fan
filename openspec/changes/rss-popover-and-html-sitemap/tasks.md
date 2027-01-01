@@ -21,3 +21,10 @@
 
 - [x] 3.1 Run `pnpm --dir web check` and `pnpm --dir web build` (confirming the production build succeeds with no CMS running) and verify zero TypeScript or build errors
 - [x] 3.2 Verify interactive behavior across desktop and mobile viewports in light and dark modes (plus `prefers-reduced-motion: reduce`): footer and author-card RSS buttons open `#rss-popover` without navigating to `/rss.xml`, Copy URL copies `https://blog.jacky.fan/rss.xml` with inline feedback, `Escape` and outside clicks dismiss the popover, footer Sitemap navigates to `/sitemap`, `/sitemap` topic links filter `/articles?tag=...`, `/cms-preview/<slug>` matches Astro behavior, and `/rss.xml`, `/sitemap.xml`, and `/robots.txt` serve valid machine-readable responses
+
+## 4. UX Polish & CMS Configuration
+
+- [x] 4.1 Add the `rssPopover` configuration group (`title`, `description`, `feedUrl`, `readerLinks[]`, `footerText`, `learnMoreLabel`, `learnMoreUrl`) to `cms/src/globals/SiteSettings.ts`, update `web/src/types/payload.ts`, and regenerate `cms/src/payload-types.ts` via `pnpm --dir cms generate:types`
+- [x] 4.2 Wire `web/src/components/shared/RssPopover.astro` to read `SiteSettings.rssPopover` (with safe `http(s)` / relative URL validation and graceful defaults) and upgrade `web/src/styles/_rss-popover.scss` + close-button exit handling to smooth top-layer entry/exit transitions (`transition-property`, `transition-behavior: allow-discrete`, `overlay`, `@starting-style`, `data-closing` fallback, and reduced-motion guard)
+- [x] 4.3 De-crowd `web/src/pages/sitemap.astro` and `web/src/styles/_sitemap.scss` by switching Core Pages to a spacious stacked list, replacing the bottom section with human-friendly "Follow via RSS" copy, and removing the XML Sitemap button
+- [x] 4.4 Sync `SPEC.md` and OpenSpec change artifacts (`content-model`, `public-site`, `proposal`, `tasks`), validate with `openspec validate --strict`, verify `pnpm --dir web check` and `pnpm --dir web build`, and confirm updated screenshots and CMS API fields live
