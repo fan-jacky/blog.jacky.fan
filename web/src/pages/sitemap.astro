@@ -1,0 +1,269 @@
+---
+import Base from '@/layouts/Base.astro'
+import NavBar from '@/components/shared/NavBar.astro'
+import Footer from '@/components/shared/Footer.astro'
+import type { PayloadPost } from '@/types/payload'
+import { CACHE_TAGS, PAGE_CACHE } from '@/lib/cache'
+import { fetchPayloadPosts } from '@/lib/payload'
+import {
+  buildArticlePath,
+  getPrimaryPayloadTag,
+  parsePayloadTags,
+} from '@/lib/payloadPost'
+
+// Purged by the CMS revalidation hook when a post or the site settings change.
+Astro.cache.set({
+  ...PAGE_CACHE,
+  tags: [CACHE_TAGS.posts, CACHE_TAGS.siteSettings],
+})
+
+const posts = await fetchPayloadPosts({
+  all: true,
+  depth: 0,
+  draft: false,
+  onlyPublished: true,
+})
+
+const CORE_PAGES = [
+  {
+    href: '/',
+    title: 'Home',
+    description: 'Featured article, recent writing, and a quick introduction.',
+  },
+  {
+    href: '/articles',
+    title: 'All Articles',
+    description: 'Full searchable archive with topic filters and sorting.',
+  },
+  {
+    href: '/about',
+    title: 'About',
+    description: 'Background, interests, and colophon for this blog.',
+  },
+] as const
+
+interface TopicEntry {
+  name: string
+  count: number
+}
+
+const topics: TopicEntry[] = (() => {
+  const counts = new Map<string, TopicEntry>()
+
+  for (const post of posts) {
+    const seenInPost = new Set<string>()
+    for (const tag of parsePayloadTags(post.tags)) {
+      const key = tag.toLowerCase()
+      if (seenInPost.has(key)) continue
+      seenInPost.add(key)
+
+      const existing = counts.get(key)
+      if (existing) {
+        existing.count += 1
+      } else {
+        counts.set(key, { name: tag, count: 1 })
+      }
+    }
+  }
+
+  return Array.from(counts.values()).sort((left, right) =>
+    left.name.localeCompare(right.name),
+  )
+})()
+
+interface YearGroup {
+  label: string
+  posts: PayloadPost[]
+}
+
+const yearGroups: YearGroup[] = (() => {
+  const byYear = new Map<number, PayloadPost[]>()
+  const undated: PayloadPost[] = []
+
+  for (const post of posts) {
+    const parsed = post.publishedDate ? new Date(post.publishedDate) : null
+    if (parsed && !Number.isNaN(parsed.getTime())) {
+      const year = parsed.getUTCFullYear()
+      const bucket = byYear.get(year)
+      if (bucket) {
+        bucket.push(post)
+      } else {
+        byYear.set(year, [post])
+      }
+    } else {
+      undated.push(post)
+    }
+  }
+
+  const groups: YearGroup[] = Array.from(byYear.entries())
+    .sort(([yearA], [yearB]) => yearB - yearA)
+    .map(([year, yearPosts]) => ({
+      label: String(year),
+      posts: yearPosts,
+    }))
+
+  if (undated.length > 0) {
+    groups.push({ label: 'Undated', posts: undated })
+  }
+
+  return groups
+})()
+
+function formatShortDate(value?: string | null): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: '2-digit',
+    timeZone: 'UTC',
+  }).format(date)
+}
+
+function pluralize(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+---
+
+<Base
+  title="Sitemap — Jacky FAN"
+  description="Complete directory of pages, topics, articles, and feeds on Jacky FAN's Blog."
+>
+  <div class="site-wrapper">
+    <NavBar />
+    <main id="main-content" class="site-main">
+      <section class="site-section site-section--sitemap sitemap-page">
+        <div class="geo-circle geo-circle--sm" style="top:10%;right:7%;"></div>
+        <div class="container container--narrow">
+          <header class="sitemap-page__header reveal">
+            <span class="section-label">Directory</span>
+            <h1 class="section-headline">Sitemap</h1>
+            <p class="section-subtitle">
+              A complete overview of every page, topic, and published article on this blog.
+            </p>
+            <div class="sitemap-page__stats" aria-label="Site directory summary">
+              <span>{pluralize(CORE_PAGES.length, 'page', 'pages')}</span>
+              <span aria-hidden="true">·</span>
+              <span>{pluralize(topics.length, 'topic', 'topics')}</span>
+              <span aria-hidden="true">·</span>
+              <span>{pluralize(posts.length, 'article', 'articles')}</span>
+            </div>
+          </header>
+
+          <section class="sitemap-page__section reveal" aria-labelledby="sitemap-pages-heading">
+            <h2 id="sitemap-pages-heading" class="sitemap-page__section-title">Core Pages</h2>
+            <div class="sitemap-page__pages">
+              {CORE_PAGES.map((page) => (
+                <a href={page.href} class="sitemap-page__page-card">
+                  <div class="sitemap-page__page-top">
+                    <span class="sitemap-page__page-title">{page.title}</span>
+                    <span class="sitemap-page__page-path">{page.href}</span>
+                  </div>
+                  <p class="sitemap-page__page-desc">{page.description}</p>
+                </a>
+              ))}
+            </div>
+          </section>
+
+          {topics.length > 0 && (
+            <section class="sitemap-page__section reveal" aria-labelledby="sitemap-topics-heading">
+              <div class="sitemap-page__section-head">
+                <h2 id="sitemap-topics-heading" class="sitemap-page__section-title">Topics</h2>
+                <span class="sitemap-page__section-meta">{pluralize(topics.length, 'topic', 'topics')}</span>
+              </div>
+              <ul class="sitemap-page__topics">
+                {topics.map((topic) => (
+                  <li>
+                    <a
+                      href={`/articles?tag=${encodeURIComponent(topic.name)}`}
+                      class="sitemap-page__topic"
+                    >
+                      <span>{topic.name}</span>
+                      <span class="sitemap-page__topic-count">{topic.count}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section class="sitemap-page__section reveal" aria-labelledby="sitemap-articles-heading">
+            <div class="sitemap-page__section-head">
+              <h2 id="sitemap-articles-heading" class="sitemap-page__section-title">Articles</h2>
+              <span class="sitemap-page__section-meta">{pluralize(posts.length, 'article', 'articles')}</span>
+            </div>
+
+            {yearGroups.length > 0 ? (
+              <div class="sitemap-page__years">
+                {yearGroups.map((group) => (
+                  <div class="sitemap-page__year-group">
+                    <div class="sitemap-page__year-head">
+                      <h3 class="sitemap-page__year-title">{group.label}</h3>
+                      <span class="sitemap-page__year-count">{group.posts.length}</span>
+                    </div>
+                    <ul class="sitemap-page__article-list">
+                      {group.posts.map((post) => {
+                        const primaryTag = getPrimaryPayloadTag(post.tags)
+                        return (
+                          <li class="sitemap-page__article-item">
+                            <a href={buildArticlePath(post.slug)} class="sitemap-page__article-link">
+                              <time
+                                class="sitemap-page__article-date"
+                                datetime={post.publishedDate ?? undefined}
+                              >
+                                {formatShortDate(post.publishedDate)}
+                              </time>
+                              <span class="sitemap-page__article-title">{post.title}</span>
+                              {primaryTag && (
+                                <span class="tag-pill sitemap-page__article-tag">{primaryTag}</span>
+                              )}
+                            </a>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p class="sitemap-page__empty">No published articles yet.</p>
+            )}
+          </section>
+
+          <section class="sitemap-page__feeds reveal" aria-labelledby="sitemap-feeds-heading">
+            <div class="sitemap-page__feeds-copy">
+              <h2 id="sitemap-feeds-heading" class="sitemap-page__feeds-title">Machine-Readable Feeds</h2>
+              <p class="sitemap-page__feeds-desc">
+                For feed readers, crawlers, and automation tools.
+              </p>
+            </div>
+            <div class="sitemap-page__feeds-actions">
+              <button
+                type="button"
+                class="sitemap-page__feed-btn"
+                popovertarget="rss-popover"
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="3" cy="13" r="1.5" fill="currentColor" />
+                  <path d="M1 6a9 9 0 019 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  <path d="M1 2a13 13 0 0113 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+                <span>Subscribe via RSS</span>
+              </button>
+              <a
+                href="/sitemap.xml"
+                target="_blank"
+                rel="noopener"
+                class="sitemap-page__feed-link"
+              >
+                <span>XML Sitemap</span>
+                <span class="sitemap-page__feed-path">/sitemap.xml</span>
+              </a>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <Footer />
+  </div>
+</Base>
