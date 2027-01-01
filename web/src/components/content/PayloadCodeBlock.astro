@@ -128,16 +128,20 @@ const showLineNumbers = props.showLineNumbers === undefined ? true : props.showL
         if (window.__payloadCodeBlockCopyBound) return
         window.__payloadCodeBlockCopyBound = true
 
-        document.addEventListener('click', (event) => {
+        document.addEventListener('click', async (event) => {
             const target = event.target instanceof Element ? event.target : null
             const button = target?.closest('.payload-code-block__copy[data-code]')
 
-            if (!button) return
+            if (!button || !navigator.clipboard?.writeText) return
+
+            try {
+                await navigator.clipboard.writeText(button.getAttribute('data-code') ?? '')
+            } catch {
+                return
+            }
 
             const block = button.closest('.payload-code-block')
             const toast = block?.parentElement?.querySelector<HTMLElement>(':scope > .copy-toast')
-
-            void navigator.clipboard.writeText(button.getAttribute('data-code') ?? '')
 
             if (button instanceof HTMLElement) markButtonCopied(button)
             if (toast) showToast(toast)

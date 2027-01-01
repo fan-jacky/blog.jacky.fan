@@ -204,7 +204,9 @@ function formatArticleCount(count: number): string {
     }
   }
 
-  function syncUrlParams(query: string, tag: string, sort: string): void {
+  type HistoryMode = 'none' | 'replace' | 'push'
+
+  function syncUrlParams(query: string, tag: string, sort: string, mode: 'replace' | 'push'): void {
     const url = new URL(window.location.href)
     if (query) {
       url.searchParams.set('q', query)
@@ -227,11 +229,15 @@ function formatArticleCount(count: number): string {
     const next = `${url.pathname}${url.search}${url.hash}`
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
     if (next !== current) {
-      window.history.replaceState(null, '', next)
+      if (mode === 'push') {
+        window.history.pushState(null, '', next)
+      } else {
+        window.history.replaceState(null, '', next)
+      }
     }
   }
 
-  function applyFilters(syncUrl = true): void {
+  function applyFilters(historyMode: HistoryMode = 'push'): void {
     const rawQuery = searchInput?.value ?? ''
     const query = rawQuery.trim().toLowerCase()
     const activeSort = sortSelect && VALID_SORTS.has(sortSelect.value) ? sortSelect.value : 'newest'
@@ -293,8 +299,8 @@ function formatArticleCount(count: number): string {
 
     syncChipUi()
 
-    if (syncUrl) {
-      syncUrlParams(rawQuery.trim(), activeTag, activeSort)
+    if (historyMode !== 'none') {
+      syncUrlParams(rawQuery.trim(), activeTag, activeSort, historyMode)
     }
   }
 
@@ -314,7 +320,7 @@ function formatArticleCount(count: number): string {
       sortSelect.value = VALID_SORTS.has(initialSort) ? initialSort : 'newest'
     }
 
-    applyFilters(false)
+    applyFilters('none')
   }
 
   function resetFilters(): void {
@@ -325,17 +331,17 @@ function formatArticleCount(count: number): string {
     if (sortSelect) {
       sortSelect.value = 'newest'
     }
-    applyFilters(true)
+    applyFilters('push')
   }
 
-  searchInput?.addEventListener('input', () => applyFilters(true))
-  sortSelect?.addEventListener('change', () => applyFilters(true))
+  searchInput?.addEventListener('input', () => applyFilters('replace'))
+  sortSelect?.addEventListener('change', () => applyFilters('push'))
   resetButton?.addEventListener('click', resetFilters)
 
   for (const chip of chipButtons) {
     chip.addEventListener('click', () => {
       activeTag = chip.dataset.topicChip ?? 'all'
-      applyFilters(true)
+      applyFilters('push')
     })
   }
 

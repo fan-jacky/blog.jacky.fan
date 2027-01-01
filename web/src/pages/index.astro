@@ -32,7 +32,7 @@ const settings = await fetchPayloadSiteSettings()
 const homeAbout = settings.homeAbout ?? null
 
 const featuredArticle: PayloadPostSummary | null = posts[0] ?? null
-const recentArticles = posts.length > 1 ? posts.slice(1, 7) : posts
+const recentArticles = posts.slice(1, 7)
 
 // Media URLs are relative to the CMS origin when stored as relative paths.
 // Empty public URL = same-origin proxy mode, where relative URLs are served by
@@ -108,62 +108,64 @@ function getFeaturedImageAlt(article: PayloadPostSummary): string {
         </div>
       </section>
 
-      <section class="site-section site-section--tinted">
-        <div class="geo-circle geo-circle--md"></div>
-        <div class="container">
-          <span class="section-label reveal">Recent Articles</span>
-          <h2 class="section-headline reveal">Latest Writing</h2>
-          <p class="section-subtitle reveal">Notes on programming, dev tooling, self-hosting, and more.</p>
+      {recentArticles.length > 0 && (
+        <section class="site-section site-section--tinted">
+          <div class="geo-circle geo-circle--md"></div>
+          <div class="container">
+            <span class="section-label reveal">Recent Articles</span>
+            <h2 class="section-headline reveal">Latest Writing</h2>
+            <p class="section-subtitle reveal">Notes on programming, dev tooling, self-hosting, and more.</p>
 
-          <div class="article-grid" style="margin-top: 3rem;">
-            {recentArticles.map((article, index) => (
-              <a
-                href={buildArticlePath(article.slug)}
-                class="article-card reveal-card"
-                style={`--reveal-delay: ${(index % 3) * 0.06}s`}
-              >
-                <div class="article-card__image">
-                  {getFeaturedImageUrl(article) ? (
-                    <>
-                      <img
-                        src={getFeaturedImageUrl(article)}
-                        alt={getFeaturedImageAlt(article)}
-                        loading="lazy"
-                        data-fallback-img
-                      />
-                      <div class="article-card__placeholder media-fallback" hidden aria-hidden="true">
+            <div class="article-grid" style="margin-top: 3rem;">
+              {recentArticles.map((article, index) => (
+                <a
+                  href={buildArticlePath(article.slug)}
+                  class="article-card reveal-card"
+                  style={`--reveal-delay: ${(index % 3) * 0.06}s`}
+                >
+                  <div class="article-card__image">
+                    {getFeaturedImageUrl(article) ? (
+                      <>
+                        <img
+                          src={getFeaturedImageUrl(article)}
+                          alt={getFeaturedImageAlt(article)}
+                          loading="lazy"
+                          data-fallback-img
+                        />
+                        <div class="article-card__placeholder media-fallback" hidden aria-hidden="true">
+                          {getPrimaryPayloadTag(article.tags) && (
+                            <span class="media-fallback__tag">{getPrimaryPayloadTag(article.tags)}</span>
+                          )}
+                          <span class="media-fallback__title">{article.title}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div class="article-card__placeholder media-fallback" aria-hidden="true">
                         {getPrimaryPayloadTag(article.tags) && (
                           <span class="media-fallback__tag">{getPrimaryPayloadTag(article.tags)}</span>
                         )}
                         <span class="media-fallback__title">{article.title}</span>
                       </div>
-                    </>
-                  ) : (
-                    <div class="article-card__placeholder media-fallback" aria-hidden="true">
-                      {getPrimaryPayloadTag(article.tags) && (
-                        <span class="media-fallback__tag">{getPrimaryPayloadTag(article.tags)}</span>
-                      )}
-                      <span class="media-fallback__title">{article.title}</span>
-                    </div>
-                  )}
-                </div>
-                <div class="article-card__body">
-                  <div class="article-card__meta">
-                    {getPrimaryPayloadTag(article.tags) && <span class="tag-pill">{getPrimaryPayloadTag(article.tags)}</span>}
-                    {article.publishedDate && <span>{formatPayloadDate(article.publishedDate)}</span>}
+                    )}
                   </div>
-                  <h3 class="article-card__title">{article.title}</h3>
-                  {article.description && <p class="article-card__excerpt">{article.description}</p>}
-                </div>
-              </a>
-            ))}
-          </div>
+                  <div class="article-card__body">
+                    <div class="article-card__meta">
+                      {getPrimaryPayloadTag(article.tags) && <span class="tag-pill">{getPrimaryPayloadTag(article.tags)}</span>}
+                      {article.publishedDate && <span>{formatPayloadDate(article.publishedDate)}</span>}
+                    </div>
+                    <h3 class="article-card__title">{article.title}</h3>
+                    {article.description && <p class="article-card__excerpt">{article.description}</p>}
+                  </div>
+                </a>
+              ))}
+            </div>
 
-          <div class="show-more reveal">
-            <a href="/articles" class="show-more__button">View all articles →</a>
+            <div class="show-more reveal">
+              <a href="/articles" class="show-more__button">View all articles →</a>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section class="site-section site-section--dark about-blurb">
         <div class="geo-circle geo-circle--lg" style="border-color:rgba(245,243,239,0.06);top:-80px;right:-80px;"></div>

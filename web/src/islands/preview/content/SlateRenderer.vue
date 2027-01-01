@@ -262,8 +262,6 @@ function renderNode(
   headingIds: Map<string, number>,
   key?: number | string,
 ): VNodeChild | null {
-  const children = renderChildren(node.children ?? [], headingIds)
-
   switch (node.type) {
     case 'h1':
     case 'h2':
@@ -271,18 +269,19 @@ function renderNode(
     case 'h4':
     case 'h5':
     case 'h6': {
-      const headingText = extractTextFromSlate(node.children ?? [])
-      const headingId = createHeadingId(headingText, headingIds)
-      return h(node.type, { id: headingId, key }, children)
+      const headingText = extractTextFromSlate(node.children ?? []).trim()
+      const headingId = headingText ? createHeadingId(headingText, headingIds) : undefined
+      const children = renderChildren(node.children ?? [], headingIds)
+      return h(node.type, headingId ? { id: headingId, key } : { key }, children)
     }
     case 'ul':
-      return h('ul', { key }, children)
+      return h('ul', { key }, renderChildren(node.children ?? [], headingIds))
     case 'ol':
-      return h('ol', { key }, children)
+      return h('ol', { key }, renderChildren(node.children ?? [], headingIds))
     case 'li':
-      return h('li', { key }, children)
+      return h('li', { key }, renderChildren(node.children ?? [], headingIds))
     case 'blockquote':
-      return h('blockquote', { key }, children)
+      return h('blockquote', { key }, renderChildren(node.children ?? [], headingIds))
     case 'code': {
       const code = extractCodeText(node.children ?? [])
 
@@ -303,13 +302,15 @@ function renderNode(
           key,
           ...(node.newTab ? { rel: 'noopener noreferrer', target: '_blank' } : {}),
         },
-        children,
+        renderChildren(node.children ?? [], headingIds),
       )
     }
     case 'upload':
       return renderUpload(node, key)
-    default:
+    default: {
+      const children = renderChildren(node.children ?? [], headingIds)
       return children.length > 0 ? h('p', { key }, children) : null
+    }
   }
 }
 

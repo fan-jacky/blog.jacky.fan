@@ -46,7 +46,14 @@ const copied = ref(false)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 async function copyToClipboard(value: string) {
-  await navigator.clipboard.writeText(value)
+  if (!navigator.clipboard?.writeText) return
+
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    return
+  }
+
   showToast.value = true
   copied.value = true
   if (toastTimer) clearTimeout(toastTimer)

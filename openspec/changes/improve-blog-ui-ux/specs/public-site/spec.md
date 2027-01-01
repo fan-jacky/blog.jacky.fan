@@ -35,7 +35,7 @@ The frontend MUST render `richText` through `SlateRenderer.astro`, sanitize `ckR
 ## ADDED Requirements
 
 ### Requirement: Deduplicated home feed and per-card scroll reveal
-The home page SHALL display the newest published post in the hero and up to six distinct subsequent posts in the recent articles grid (falling back to the full list only when fewer than two posts exist), and SHALL reveal each article card individually near the viewport without hiding the entire grid behind a tall container threshold.
+The home page SHALL display the newest published post in the hero and up to six distinct subsequent posts in the recent articles grid (omitting the recent articles section when fewer than two posts exist so the hero post is never duplicated), and SHALL reveal each article card individually near the viewport without hiding the entire grid behind a tall container threshold.
 
 #### Scenario: Home page renders with two or more published posts
 - **WHEN** a visitor loads `/` and at least two published posts exist

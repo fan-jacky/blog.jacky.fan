@@ -1,5 +1,6 @@
 ---
 import { sanitizeCkHtml } from '@/lib/ckHtml'
+import { extractTableOfContents } from '@/lib/payloadPost'
 import SlateRenderer from './SlateRenderer.astro'
 import PayloadCodeBlock from './PayloadCodeBlock.astro'
 import TwoColumnImage from './TwoColumnImage.astro'
@@ -11,17 +12,37 @@ interface Props {
 
 const { blocks } = Astro.props
 const headingIds = new Map<string, number>()
+
+const preparedBlocks = blocks.map((block) => {
+    if (block.blockType === 'richText') {
+        const initialHeadingIds = new Map(headingIds)
+        extractTableOfContents(block.body ?? [], headingIds)
+        return {
+            block,
+            initialHeadingIds,
+        }
+    }
+
+    if (block.blockType === 'ckRichText') {
+        return {
+            block,
+            html: sanitizeCkHtml(block.body ?? '', headingIds),
+        }
+    }
+
+    return { block }
+})
 ---
 
 <div class="article-content">
     {
-        blocks.map((block) => {
+        preparedBlocks.map(({ block, initialHeadingIds, html }) => {
             if (block.blockType === 'richText') {
-                return <SlateRenderer nodes={block.body ?? []} headingIds={headingIds} />
+                return <SlateRenderer nodes={block.body ?? []} headingIds={initialHeadingIds} />
             }
 
             if (block.blockType === 'ckRichText') {
-                return <div class="article-prose ck-rich-text" set:html={sanitizeCkHtml(block.body ?? '', headingIds)} />
+                return <div class="article-prose ck-rich-text" set:html={html} />
             }
 
             if (block.blockType === 'codeBlock') {

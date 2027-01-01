@@ -150,8 +150,6 @@ function renderUpload(node: SlateNode): string {
 }
 
 function renderNode(node: SlateNode, headingIds: Map<string, number>): string {
-    const children = renderChildren(node.children ?? [], headingIds)
-
     switch (node.type) {
         case 'h1':
         case 'h2':
@@ -159,25 +157,28 @@ function renderNode(node: SlateNode, headingIds: Map<string, number>): string {
         case 'h4':
         case 'h5':
         case 'h6': {
-            const headingText = extractTextFromSlate(node.children ?? [])
-            const headingId = createHeadingId(headingText, headingIds)
+            const headingText = extractTextFromSlate(node.children ?? []).trim()
+            const headingId = headingText ? createHeadingId(headingText, headingIds) : null
+            const children = renderChildren(node.children ?? [], headingIds)
             const tag = node.type
-            return `<${tag} id="${escapeHtml(headingId)}">${children}</${tag}>`
+            return headingId
+                ? `<${tag} id="${escapeHtml(headingId)}">${children}</${tag}>`
+                : `<${tag}>${children}</${tag}>`
         }
         case 'ul':
-            return `<ul>${children}</ul>`
+            return `<ul>${renderChildren(node.children ?? [], headingIds)}</ul>`
         case 'ol':
-            return `<ol>${children}</ol>`
+            return `<ol>${renderChildren(node.children ?? [], headingIds)}</ol>`
         case 'li':
-            return `<li>${children}</li>`
+            return `<li>${renderChildren(node.children ?? [], headingIds)}</li>`
         case 'blockquote':
-            return `<blockquote>${children}</blockquote>`
+            return `<blockquote>${renderChildren(node.children ?? [], headingIds)}</blockquote>`
         case 'code':
             return renderProseCodeBlock(extractCodeText(node.children ?? []))
         case 'link': {
             const href = sanitizeURL(node.url)
             const newTabAttrs = node.newTab ? ' rel="noopener noreferrer" target="_blank"' : ''
-            return `<a href="${escapeHtml(href)}"${newTabAttrs}>${children}</a>`
+            return `<a href="${escapeHtml(href)}"${newTabAttrs}>${renderChildren(node.children ?? [], headingIds)}</a>`
         }
         case 'upload':
             return renderUpload(node)
@@ -185,7 +186,7 @@ function renderNode(node: SlateNode, headingIds: Map<string, number>): string {
             // Vue checked the rendered children array length, which equals the
             // input children count (nulls kept their slot).
             const hasChildren = (node.children ?? []).length > 0
-            return hasChildren ? `<p>${children}</p>` : ''
+            return hasChildren ? `<p>${renderChildren(node.children ?? [], headingIds)}</p>` : ''
         }
     }
 }
@@ -193,7 +194,7 @@ function renderNode(node: SlateNode, headingIds: Map<string, number>): string {
 // Unique per-instance id so each image trigger can find its own lightbox.
 const modalId = `content-modal-${Math.random().toString(36).slice(2, 10)}`
 
-const headingIds = props.headingIds ?? new Map<string, number>()
+const headingIds = new Map<string, number>(props.headingIds ?? [])
 const renderedHtml = (props.nodes ?? [])
     .map((node) => renderNode(node, headingIds))
     .filter(Boolean)
