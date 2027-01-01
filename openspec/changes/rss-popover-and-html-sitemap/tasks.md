@@ -19,5 +19,5 @@
 
 ## 3. End-to-End Verification
 
-- [ ] 3.1 Run `pnpm --dir web check` and `pnpm --dir web build` (confirming the production build succeeds with no CMS running) and verify zero TypeScript or build errors
+- [x] 3.1 Run `pnpm --dir web check` and `pnpm --dir web build` (confirming the production build succeeds with no CMS running) and verify zero TypeScript or build errors
 - [ ] 3.2 Verify interactive behavior across desktop and mobile viewports in light and dark modes (plus `prefers-reduced-motion: reduce`): footer and author-card RSS buttons open `#rss-popover` without navigating to `/rss.xml`, Copy URL copies `https://blog.jacky.fan/rss.xml` with inline feedback, `Escape` and outside clicks dismiss the popover, footer Sitemap navigates to `/sitemap`, `/sitemap` topic links filter `/articles?tag=...`, `/cms-preview/<slug>` matches Astro behavior, and `/rss.xml`, `/sitemap.xml`, and `/robots.txt` serve valid machine-readable responses
