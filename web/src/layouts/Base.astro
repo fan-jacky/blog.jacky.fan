@@ -3,6 +3,7 @@
 // Document shell only: pages render their own NavBar / main / PreviewBar /
 // Footer inside the slot, matching the Nuxt page structure.
 import '@/styles/global.scss'
+import RssPopover from '@/components/shared/RssPopover.astro'
 
 // Self-hosted webfonts (replaces the @nuxtjs/google-fonts config from the Nuxt
 // app, which was dropped in the Astro port and left --font-sans / --font-mono
@@ -45,6 +46,8 @@ const ogImageUrl = new URL(
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={ogImageUrl} />
+    <link rel="alternate" type="application/rss+xml" title="Jacky FAN's Blog — RSS Feed" href="/rss.xml" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
     <script is:inline>
       // Dark mode bootstrap. Runs before first paint; sets `data-theme="dark"`
       // on <html> and persists in localStorage when available.
@@ -78,6 +81,7 @@ const ogImageUrl = new URL(
       <a href="#main-content" class="skip-link">Skip to content</a>
       <slot />
     </div>
+    <RssPopover />
 
     <script>
       // Dark mode toggle + ARIA state sync + cross-tab storage sync.
