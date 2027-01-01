@@ -59,7 +59,7 @@ function markRelatedImageFailed(id: string | number) {
             </div>
         </div>
 
-        <header :class="['article-page__header reveal', { 'article-page__header--with-toc': hasToc }]">
+        <header class="article-page__header reveal">
             <div v-if="tags.length || post.status === 'draft'" class="article-page__tags">
                 <a
                     v-for="tag in tags"
@@ -82,14 +82,9 @@ function markRelatedImageFailed(id: string | number) {
             </div>
         </header>
 
-        <div :class="['article-page__layout', { 'article-page__layout--with-toc': hasToc }]">
-            <div class="article-page__body reveal">
-                <div v-if="hasToc" class="article-page__toc-mobile">
-                    <TableOfContent :links="tocLinks" variant="mobile" />
-                </div>
-
-                <ContentBlocksRenderer v-if="hasContent" :blocks="contentBlocks" />
-                <p v-else class="article-page__empty">No content yet.</p>
+        <div class="article-page__body reveal">
+            <ContentBlocksRenderer v-if="hasContent" :blocks="contentBlocks" />
+            <p v-else class="article-page__empty">No content yet.</p>
 
                 <section class="article-author">
                     <div class="article-author__label">Written by</div>
@@ -153,11 +148,8 @@ function markRelatedImageFailed(id: string | number) {
                         </a>
                     </div>
                 </section>
-            </div>
-
-            <aside v-if="hasToc" class="article-page__toc-rail">
-                <TableOfContent :links="tocLinks" variant="desktop" />
-            </aside>
         </div>
+
+        <TableOfContent v-if="hasToc" :links="tocLinks" />
     </article>
 </template>

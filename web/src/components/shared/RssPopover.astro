@@ -199,12 +199,15 @@ const learnMoreUrl =
 </section>
 
 <script>
-  // Load popover polyfill only on browsers lacking native Popover API support.
-  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
-    void import('@oddbird/popover-polyfill')
-  }
+  import {
+    closePopoverSmoothly,
+    ensurePopoverPolyfill,
+    supportsTopLayerExit,
+  } from '@/lib/popover'
 
-  const popover = document.getElementById('rss-popover') as HTMLElement | null
+  ensurePopoverPolyfill()
+
+  const popover = document.getElementById('rss-popover')
   const urlInput = popover?.querySelector<HTMLInputElement>('[data-rss-url]') ?? null
   const copyButton = popover?.querySelector<HTMLButtonElement>('[data-rss-copy]') ?? null
   const copyLabel = popover?.querySelector<HTMLElement>('[data-rss-copy-label]') ?? null
@@ -212,47 +215,9 @@ const learnMoreUrl =
   const closeButton = popover?.querySelector<HTMLButtonElement>('[data-rss-close]') ?? null
 
   let copyResetTimer: number | undefined
-  let supportsDisplayTransition: boolean | undefined
-
-  function canTransitionDisplay(): boolean {
-    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition
-    if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
-      return false
-    }
-    const probe = document.createElement('div')
-    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;'
-    document.body.appendChild(probe)
-    getComputedStyle(probe).display
-    probe.style.display = 'none'
-    supportsDisplayTransition = getComputedStyle(probe).display === 'block'
-    probe.remove()
-    return supportsDisplayTransition
-  }
-
-  function supportsTopLayerExit(): boolean {
-    return Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay())
-  }
-
-  async function closePopoverSmoothly(element: HTMLElement): Promise<void> {
-    if (!supportsTopLayerExit()) {
-      element.setAttribute('data-closing', '')
-      const animations = element.getAnimations({ subtree: true })
-      if (animations.length > 0) {
-        await Promise.race([
-          Promise.allSettled(animations.map((animation) => animation.finished)),
-          new Promise((resolve) => window.setTimeout(resolve, 400)),
-        ])
-      }
-      if (!element.hasAttribute('data-closing')) return
-      element.removeAttribute('data-closing')
-    }
-
-    element.hidePopover()
-  }
 
   popover?.addEventListener('beforetoggle', (event) => {
-    const toggleEvent = event as ToggleEvent
-    if (toggleEvent.newState === 'open') {
+    if ('newState' in event && event.newState === 'open') {
       popover.removeAttribute('data-closing')
     }
   })

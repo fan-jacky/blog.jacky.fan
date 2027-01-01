@@ -77,7 +77,7 @@ const relatedPosts = props.relatedPosts ?? []
         }
     </div>
 
-    <header class:list={['article-page__header reveal', { 'article-page__header--with-toc': hasToc }]}>
+    <header class="article-page__header reveal">
         {
             (tags.length > 0 || props.post.status === 'draft') && (
                 <div class="article-page__tags">
@@ -101,23 +101,14 @@ const relatedPosts = props.relatedPosts ?? []
         </div>
     </header>
 
-    <div class:list={['article-page__layout', { 'article-page__layout--with-toc': hasToc }]}>
-        <div class="article-page__body reveal">
-            {
-                hasToc && (
-                    <div class="article-page__toc-mobile">
-                        <TableOfContent links={tocLinks} variant="mobile" />
-                    </div>
-                )
-            }
-
-            {
-                hasContent ? (
-                    <ContentBlocksRenderer blocks={contentBlocks} />
-                ) : (
-                    <p class="article-page__empty">No content yet.</p>
-                )
-            }
+    <div class="article-page__body reveal">
+        {
+            hasContent ? (
+                <ContentBlocksRenderer blocks={contentBlocks} />
+            ) : (
+                <p class="article-page__empty">No content yet.</p>
+            )
+        }
 
             <section class="article-author">
                 <div class="article-author__label">Written by</div>
@@ -196,14 +187,7 @@ const relatedPosts = props.relatedPosts ?? []
                     </section>
                 )
             }
-        </div>
-
-        {
-            hasToc && (
-                <aside class="article-page__toc-rail">
-                    <TableOfContent links={tocLinks} variant="desktop" />
-                </aside>
-            )
-        }
     </div>
+
+    {hasToc && <TableOfContent links={tocLinks} />}
 </article>

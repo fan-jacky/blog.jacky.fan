@@ -1,26 +1,29 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PayloadTocLink } from '@/types/payload'
+import {
+  closePopoverSmoothly,
+  ensurePopoverPolyfill,
+  supportsTopLayerExit,
+} from '@/lib/popover'
+import { observeArticleHeadings } from '@/lib/tocScrollSpy'
 import IconsTableOfContent from './icons/TableOfContent.vue'
 
-const props = withDefaults(
-  defineProps<{
-    links: PayloadTocLink[]
-    variant?: 'desktop' | 'mobile'
-  }>(),
-  {
-    variant: 'desktop',
-  },
-)
+const props = defineProps<{
+  links: PayloadTocLink[]
+}>()
 
+const popoverRef = ref<HTMLElement | null>(null)
 const activeId = ref('')
-const detailsRef = ref<HTMLDetailsElement | null>(null)
-let observer: IntersectionObserver | null = null
+const activeIndex = ref(0)
+const activeText = ref('')
+const total = ref(0)
+let stopObserving: (() => void) | null = null
 
 function teardownObserver() {
-  if (observer) {
-    observer.disconnect()
-    observer = null
+  if (stopObserving) {
+    stopObserving()
+    stopObserving = null
   }
 }
 
@@ -28,76 +31,53 @@ async function setupObserver() {
   teardownObserver()
   await nextTick()
 
-  if (!props.links.length || typeof window === 'undefined') {
+  if (!props.links.length) {
     activeId.value = ''
+    activeIndex.value = 0
+    activeText.value = ''
+    total.value = 0
     return
   }
 
-  const headings = props.links
-    .map((link) => document.getElementById(link.id))
-    .filter((el): el is HTMLElement => el !== null)
+  stopObserving = observeArticleHeadings(props.links, (state) => {
+    activeId.value = state.activeId
+    activeIndex.value = state.activeIndex
+    activeText.value = state.activeText
+    total.value = state.total
+  })
+}
 
-  if (!headings.length) {
-    activeId.value = props.links[0]?.id ?? ''
-    return
-  }
-
-  activeId.value = headings[0].id
-
-  if (!('IntersectionObserver' in window)) {
-    return
-  }
-
-  const visibleHeadings = new Set<string>()
-  observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          visibleHeadings.add(entry.target.id)
-        } else {
-          visibleHeadings.delete(entry.target.id)
-        }
-      }
-
-      const firstVisible = headings.find((heading) => visibleHeadings.has(heading.id))
-      if (firstVisible) {
-        activeId.value = firstVisible.id
-        return
-      }
-
-      let lastAbove: HTMLElement | null = null
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top <= 120) {
-          lastAbove = heading
-        }
-      }
-      if (lastAbove) {
-        activeId.value = lastAbove.id
-      }
-    },
-    {
-      rootMargin: '-88px 0px -65% 0px',
-      threshold: 0,
-    },
-  )
-
-  for (const heading of headings) {
-    observer.observe(heading)
+function handleBeforeToggle(event: Event) {
+  if ('newState' in event && event.newState === 'open' && popoverRef.value) {
+    popoverRef.value.removeAttribute('data-closing')
   }
 }
 
-function handleMobileLinkClick() {
-  if (detailsRef.value) {
-    detailsRef.value.open = false
+function handleToggle(event: Event) {
+  if ('newState' in event && event.newState === 'open' && popoverRef.value) {
+    const activeLink = popoverRef.value.querySelector<HTMLElement>('.article-toc-popover__link--active')
+    activeLink?.scrollIntoView({ block: 'nearest' })
   }
+}
+
+function handleCloseClick(event: MouseEvent) {
+  if (!popoverRef.value || supportsTopLayerExit()) return
+  event.preventDefault()
+  void closePopoverSmoothly(popoverRef.value)
+}
+
+function handleLinkClick() {
+  if (!popoverRef.value) return
+  void closePopoverSmoothly(popoverRef.value)
 }
 
 onMounted(() => {
+  ensurePopoverPolyfill()
   void setupObserver()
 })
 
 watch(
-  () => props.links.map((link) => link.id).join('|'),
+  () => props.links.map((link) => `${link.id}:${link.text}`).join('|'),
   () => {
     void setupObserver()
   },
@@ -109,72 +89,86 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <details
-    v-if="links.length && variant === 'mobile'"
-    ref="detailsRef"
-    class="article-toc article-toc--mobile"
-    data-article-toc
-  >
-    <summary class="article-toc__summary">
-      <span class="article-toc__summary-label">
-        <IconsTableOfContent class="article-toc__icon" aria-hidden="true" />
-        Table of Contents
+  <template v-if="links.length">
+    <button
+      type="button"
+      class="article-toc-trigger"
+      popovertarget="article-toc-popover"
+      aria-label="Open table of contents"
+      data-toc-trigger
+    >
+      <IconsTableOfContent class="article-toc-trigger__icon" aria-hidden="true" />
+      <span class="article-toc-trigger__label" data-toc-active-label>
+        {{ activeText || links[0].text }}
       </span>
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke-width="1.75"
-        stroke="currentColor"
-        class="article-toc__chevron"
-        aria-hidden="true"
-      >
-        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-      </svg>
-    </summary>
-    <nav aria-label="Table of Contents">
-      <ul class="article-toc__list">
+      <span class="article-toc-trigger__count" data-toc-active-count>
+        {{ `${activeIndex + 1}/${total || links.length}` }}
+      </span>
+    </button>
+
+    <nav
+      id="article-toc-popover"
+      ref="popoverRef"
+      class="article-toc-popover"
+      popover="auto"
+      aria-labelledby="article-toc-popover-title"
+      data-article-toc
+      data-lenis-prevent
+      @beforetoggle="handleBeforeToggle"
+      @toggle="handleToggle"
+    >
+      <div class="article-toc-popover__header">
+        <div class="article-toc-popover__heading">
+          <span class="article-toc-popover__badge" aria-hidden="true">
+            <IconsTableOfContent />
+          </span>
+          <h2 id="article-toc-popover-title" class="article-toc-popover__title">
+            On this page
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="article-toc-popover__close"
+          popovertarget="article-toc-popover"
+          popovertargetaction="hide"
+          aria-label="Close table of contents"
+          data-toc-close
+          @click="handleCloseClick"
+        >
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M4 4l8 8M12 4l-8 8"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <ul class="article-toc-popover__list">
         <li
           v-for="link in links"
           :key="link.id"
-          :class="['article-toc__item', { 'article-toc__item--sub': link.depth > 2 }]"
+          :class="[
+            'article-toc-popover__item',
+            { 'article-toc-popover__item--sub': link.depth > 2 },
+          ]"
         >
           <a
             :href="`#${link.id}`"
-            :class="['article-toc__link', { 'article-toc__link--active': activeId === link.id }]"
+            :class="[
+              'article-toc-popover__link',
+              { 'article-toc-popover__link--active': activeId === link.id },
+            ]"
             :aria-current="activeId === link.id ? 'true' : undefined"
-            @click="handleMobileLinkClick"
+            :data-toc-link="link.id"
+            @click="handleLinkClick"
           >
             {{ link.text }}
           </a>
         </li>
       </ul>
     </nav>
-  </details>
-  <nav
-    v-else-if="links.length"
-    class="article-toc"
-    aria-label="Table of Contents"
-    data-article-toc
-  >
-    <h2 class="article-toc__title">
-      <IconsTableOfContent class="article-toc__icon" aria-hidden="true" />
-      Table of Contents
-    </h2>
-    <ul class="article-toc__list">
-      <li
-        v-for="link in links"
-        :key="link.id"
-        :class="['article-toc__item', { 'article-toc__item--sub': link.depth > 2 }]"
-      >
-        <a
-          :href="`#${link.id}`"
-          :class="['article-toc__link', { 'article-toc__link--active': activeId === link.id }]"
-          :aria-current="activeId === link.id ? 'true' : undefined"
-        >
-          {{ link.text }}
-        </a>
-      </li>
-    </ul>
-  </nav>
+  </template>
 </template>

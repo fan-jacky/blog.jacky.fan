@@ -15,6 +15,10 @@
   color: #f5ddb2;
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25);
 
+  &[hidden] {
+    display: none;
+  }
+
   &__text {
     font-size: 0.875rem;
     font-weight: 600;

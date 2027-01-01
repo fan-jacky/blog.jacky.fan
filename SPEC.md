@@ -272,9 +272,9 @@ unreachable (the page still returns a valid document).
 | `shared/RssPopover.astro` | Shared native `popover="auto"` (`#rss-popover`) subscribe panel mounted once in `Base.astro`: CMS-configurable heading, description, feed URL, quick-open reader links (URL-sanitized), and footer learn-more link via `SiteSettings.rssPopover` (with defaults); one-click Copy URL with inline confirmation and `aria-live="polite"` status; smooth top-layer entry/exit transitions (`transition-behavior: allow-discrete`, `@starting-style`, plus `data-closing` fallback) and progressive `@oddbird/popover-polyfill` fallback |
 | `shared/NavBar.astro` | CMS nav links, active state, theme toggle, keyboard-accessible mobile dialog overlay (`Escape`, focus trap, focus return) |
 | `shared/Footer.astro` | CMS copyright and links via `web/src/lib/footerLinks.ts` (links targeting `/rss.xml` render as `popovertarget="rss-popover"` buttons; links targeting `/sitemap.xml` normalize to `/sitemap`; default fallback includes RSS and `/sitemap`) |
-| `article/Document.astro` | Hero (with media fallback), header/meta with clickable tag pills, 740px reading column + responsive TOC rail, content blocks, author card (with RSS `popovertarget="rss-popover"` trigger), related posts |
+| `article/Document.astro` | Hero (with media fallback), centered `970px` header/meta with clickable tag pills and body column, content blocks, author card (with RSS `popovertarget="rss-popover"` trigger), related posts, and single floating `<TableOfContent />` when headings exist |
 | `article/Navigator.astro` | Previous / next article |
-| `article/TableOfContent.astro` | Rendered Table of Contents from `richText` + `ckRichText` headings (sticky desktop rail + collapsible mobile `<details>` + scroll-spy) |
+| `article/TableOfContent.astro` | Floating TOC pill trigger (showing current section label and `index/total` progress via `web/src/lib/tocScrollSpy.ts`) and native `popover="auto"` panel (`#article-toc-popover`) listing `richText` + `ckRichText` headings with smooth top-layer exit fallback and progressive `@oddbird/popover-polyfill` via `web/src/lib/popover.ts` |
 | `content/ContentBlocksRenderer.astro` | Dispatches block types; sanitizes CKEditor HTML |
 | `content/SlateRenderer.astro` | Slate → escaped HTML; heading IDs, links, uploads, code, image lightbox |
 | `content/PayloadCodeBlock.astro` | highlight.js + line numbers + copy-to-clipboard |
@@ -330,9 +330,14 @@ with `Footer.astro` to normalize `/rss.xml` and `/sitemap.xml` footer links.
 - Heading-ID generation (`createHeadingId` re-exported from `web/src/lib/ckHtml.ts`) and TOC extraction across both `richText` and `ckRichText` blocks in document order.
 - Date formatting (`Intl.DateTimeFormat`, `en`, long month).
 
+`web/src/lib/popover.ts` and `web/src/lib/tocScrollSpy.ts` provide shared client helpers:
+
+- `popover.ts`: conditional `@oddbird/popover-polyfill` loader (`ensurePopoverPolyfill`), lazy `overlay` + discrete `display` transition probe (`supportsTopLayerExit`), and `data-closing` exit helper (`closePopoverSmoothly`) shared by `RssPopover.astro`, `article/TableOfContent.astro`, and `islands/preview/TableOfContent.vue`.
+- `tocScrollSpy.ts`: `IntersectionObserver`-based heading tracker (`observeArticleHeadings`) emitting `{ activeId, activeIndex, activeText, total }` for both Astro and preview TOC popovers.
+
 ### 5.6 Styling
 
-- SCSS partials imported in order by `web/src/styles/global.scss` (including `_sitemap.scss` for `/sitemap` and `_rss-popover.scss` with progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, centered/mobile bottom-sheet fallback, and top-layer entry/exit transitions using `transition-behavior: allow-discrete`, `overlay`, `@starting-style`, and reduced-motion guards).
+- SCSS partials imported in order by `web/src/styles/global.scss` (including `_sitemap.scss` for `/sitemap`, `_rss-popover.scss`, and `_toc-popover.scss` with floating TOC pill trigger, progressive CSS Anchor Positioning via `@supports (position-area: block-end)`, fixed/mobile bottom-sheet fallbacks, and top-layer entry/exit transitions using `transition-behavior: allow-discrete`, `overlay`, `@starting-style`, and reduced-motion guards).
 - Design tokens in `_tokens.scss` (`--bg-*`, `--bg-code`, `--border-code`, `--text-*`, `--accent`, radii,
   fonts, easing) with `color-scheme: light` / `dark`; dark theme via `html[data-theme='dark']`
   keeps `.site-section--dark` on an elevated dark surface and prose `<pre>` on `--bg-code`.
