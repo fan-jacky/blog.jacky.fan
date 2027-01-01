@@ -20,6 +20,7 @@
     "@astrojs/vue": "^7.1.6",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/noto-sans": "^5.3.0",
+    "@oddbird/popover-polyfill": "^0.7.3",
     "@payloadcms/live-preview-vue": "^3.91.0",
     "astro": "^7.4.14",
     "daisyui": "^3.1.1",
